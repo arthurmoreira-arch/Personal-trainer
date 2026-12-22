@@ -404,13 +404,16 @@
     const vol = PT.weeklyVolume(S.plan);
     const p = S.plan.profile;
     const [gName, , gIc] = GOALS[p.goal] || GOALS.hipertrofia;
-    const why = PT.planRationale(p);
+    const why = PT.planRationale(p, S.plan);
     $app.innerHTML = `${head("Programa", "Seu plano")}
       <section class="hero">
         <div class="hero-main"><div><div class="hero-lbl">Objetivo</div><div class="hero-title">${esc(gName)}</div>
         <div class="hero-sub">${esc(SPLIT[S.plan.days.length])}</div></div><div class="hero-ic">${ic(gIc)}</div></div>
         <div class="hero-stats3"><div><b>${S.plan.days.length}x</b><span>por semana</span></div><div><b>${p.minutes}</b><span>min/treino</span></div><div><b>${esc({ iniciante: "Inic.", intermediario: "Interm.", avancado: "Avanç." }[p.experience] || "—")}</b><span>nível</span></div></div>
       </section>
+      ${(S.plan.libVersion || 1) < 2 ? `<div class="card upd"><h3>${ic("star")} Programa novo disponível</h3>
+        <p class="small">Agora com 85 exercícios, variação entre os treinos A e B e volume semanal ajustado ao seu tempo. Seu histórico e as cargas dos exercícios que continuarem são mantidos.</p>
+        <button class="btn" id="wiz-start" style="margin-top:10px">Atualizar meu programa</button></div>` : ""}
       ${why.length ? `<h2>Feito para você</h2><div class="card list">${why.map((w) => `<div class="li">${ic("info")}<div><b>${esc(w.t)}</b><p class="small">${esc(w.d)}</p><p class="ref">${esc(w.r)}</p></div></div>`).join("")}</div>` : ""}
       <div class="card"><h3>${ic("up")} Como progredir</h3><p class="small">${esc(S.plan.method)}</p></div>
       ${S.plan.days.map((d) => `<h2>${esc(d.name)} <span class="muted small">· ${d.exercises.length} exercícios</span></h2><div class="card list">
@@ -425,9 +428,9 @@
       ${techExplainer()}
       <h2>Volume semanal por músculo</h2>
       <div class="card">${Object.entries(vol).map(([m, v]) => `<div class="vol">
-        <div class="row between small"><span>${esc(m)}</span><span class="muted">${v} séries</span></div>
+        <div class="row between small"><span>${esc(m)}</span><span class="muted">${fmt(v)} séries</span></div>
         <div class="bar"><i style="width:${Math.min(100, (v / 20) * 100)}%"></i><b style="left:50%"></b></div></div>`).join("")}
-        <p class="ref">Linha tracejada = 10 séries. Faixa útil para hipertrofia: 10-20/semana nos grupos grandes (Schoenfeld et al., 2017).</p></div>
+        <p class="ref">Linha tracejada = 10 séries. Conta 1 por série direta e 0,5 quando o músculo ajuda (ex.: tríceps no supino). Faixa com mais ganho: 10-20/semana (Schoenfeld et al., 2017; Pelland et al., 2024).</p></div>
       <h2>Deload</h2>
       <div class="card"><p class="small">Uma semana leve a cada 4-8 semanas, ou quando o desempenho cair, ajuda a recuperar e voltar a progredir (Bell et al., 2023).</p>
         ${inDeload() ? `<button class="btn ghost" id="deload-off">Encerrar deload</button>` : `<button class="btn ghost" id="deload-on">Iniciar semana de deload</button>`}</div>`;

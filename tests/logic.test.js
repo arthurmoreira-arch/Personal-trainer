@@ -8,20 +8,33 @@ test("gera divisões para 2 a 6 dias, cada músculo grande ≥2x/semana", () => 
     assert.strictEqual(plan.days.length, days);
     const freq = {};
     for (const d of plan.days) for (const m of new Set(d.exercises.map((e) => e.muscle))) freq[m] = (freq[m] || 0) + 1;
-    for (const m of ["Peito", "Costas", "Quadríceps", "Posteriores/Glúteos"]) assert.ok(freq[m] >= 2, `${m} em ${days} dias`);
+    for (const m of ["Peito", "Costas", "Quadríceps", "Posteriores"]) assert.ok(freq[m] >= 2, `${m} em ${days} dias`);
   }
 });
 
 test("volume semanal na faixa de 10-20 séries nos músculos grandes (intermediário, 4x)", () => {
   const v = PT.weeklyVolume(PT.generatePlan({ goal: "hipertrofia", experience: "intermediario", days: 4, equipment: "gym", minutes: 90 }));
-  for (const m of ["Peito", "Costas", "Quadríceps"]) assert.ok(v[m] >= 9 && v[m] <= 20, `${m}=${v[m]}`);
+  for (const m of ["Peito", "Costas", "Quadríceps", "Posteriores", "Ombros", "Bíceps", "Tríceps"]) assert.ok(v[m] >= 12 && v[m] <= 20, `${m}=${v[m]}`);
 });
 
-test("limita exercícios pelo tempo e usa equipamento", () => {
-  const p = PT.generatePlan({ goal: "forca", experience: "iniciante", days: 3, equipment: "db", minutes: 45 });
-  assert.strictEqual(p.days[0].exercises.length, 5);
-  assert.strictEqual(p.days[0].exercises[0].name, "Agachamento goblet");
-  assert.deepStrictEqual([p.days[0].exercises[0].repMin, p.days[0].exercises[0].repMax], [3, 5]);
+test("respeita o tempo do treino e usa o equipamento", () => {
+  for (const minutes of [40, 60, 90]) {
+    const p = PT.generatePlan({ goal: "forca", experience: "iniciante", days: 3, equipment: "db", minutes });
+    const budget = minutes <= 50 ? minutes * 1.25 : minutes;
+    for (const d of p.days) assert.ok(PT.dayMinutes(d) <= budget + 0.01 || d.exercises.length === 3, `${d.name} ${PT.dayMinutes(d)}`);
+    assert.strictEqual(p.days[0].exercises[0].name, "Agachamento goblet");
+    assert.deepStrictEqual([p.days[0].exercises[0].repMin, p.days[0].exercises[0].repMax], [3, 5]);
+  }
+});
+
+test("sem exercício repetido no mesmo dia e com variação entre A e B", () => {
+  for (const days of [2, 3, 4, 5, 6]) for (const equipment of ["gym", "db", "bw"]) {
+    const p = PT.generatePlan({ goal: "hipertrofia", experience: "intermediario", days, equipment, minutes: 90 });
+    for (const d of p.days) { const n = d.exercises.map((e) => e.name); assert.strictEqual(new Set(n).size, n.length, d.name); }
+  }
+  const p4 = PT.generatePlan({ goal: "hipertrofia", experience: "intermediario", days: 4, equipment: "gym", minutes: 90 });
+  const a = p4.days[0].exercises.map((e) => e.name), b = p4.days[2].exercises.map((e) => e.name);
+  assert.ok(a.filter((n) => b.includes(n)).length <= 1, "Superiores A e B quase sem repetição");
 });
 
 const squat = { repMin: 6, repMax: 10, rir: 2, lower: true, step: 1 };

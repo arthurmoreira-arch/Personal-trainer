@@ -218,6 +218,32 @@
       "Empurre de volta. Difícil? Apoie os joelhos."] },
 
     // ---------------- Core ----------------
+    "Agachamento hack": { t: "Mãos nas alças laterais da máquina; ombros firmes sob as almofadas." },
+    "Agachamento livre (peso do corpo)": { t: "Braços estendidos à frente ou mãos juntas no peito." },
+    "Passada com halteres": { t: "Halteres ao lado do corpo, pegada neutra (palmas para dentro)." },
+    "Cadeira flexora (sentado)": { t: "Segure as manoplas laterais. Sentado gera mais hipertrofia do posterior que deitado, porque o músculo trabalha mais alongado.", r: "Maeo et al. (2021), Med Sci Sports Exerc" },
+    "Stiff unilateral com halter": { t: "Halter na mão oposta à perna de apoio; a mão livre pode tocar uma parede para equilíbrio." },
+    "Cadeira abdutora": { t: "Segure as manoplas laterais para estabilizar o quadril no banco." },
+    "Caminhada lateral com elástico": { t: "Mãos na cintura; elástico acima dos joelhos ou nos tornozelos." },
+    "Panturrilha sentada": { t: "Mãos sobre a almofada para estabilizar. Joelho dobrado foca o sóleo." },
+    "Panturrilha sentada com halter": { t: "Segure o halter na vertical sobre o joelho da perna que trabalha." },
+    "Supino máquina": { t: "Pegada pronada ou neutra (se a máquina tiver), manoplas na linha do meio do peito." },
+    "Flexão com pausa embaixo": { w: 1.3, t: "Mãos um pouco além dos ombros, na linha do peito." },
+    "Voador (peck deck)": { t: "Pegada neutra nas manoplas verticais (ou antebraços nas almofadas), cotovelos na altura dos ombros." },
+    "Crucifixo inclinado com halteres": { t: "Pegada neutra (palmas uma para a outra), cotovelos levemente flexionados." },
+    "Puxada supinada": { w: 1.0, t: "Supinada (palmas para você), mãos na largura dos ombros. Envolve mais o bíceps." },
+    "Remada curvada pegada neutra": { t: "Pegada neutra (palmas uma para a outra)." },
+    "Barra fixa supinada (chin-up)": { w: 1.0, t: "Supinada (palmas para você), mãos na largura dos ombros." },
+    "Elevação lateral na polia": { t: "Pegada neutra na manopla, sem girar o polegar para baixo." },
+    "Elevação lateral inclinada": { t: "Pegada neutra, polegar para cima." },
+    "Rosca martelo": { t: "Neutra (palmas para o corpo) durante todo o movimento." },
+    "Rosca martelo com elástico": { t: "Neutra (palmas para o corpo)." },
+    "Rosca inclinada com halteres": { t: "Supinada (palmas para frente), braços atrás da linha do corpo para alongar o bíceps." },
+    "Tríceps coice com halter": { t: "Pegada neutra; o braço fica parado colado ao corpo." },
+    "Tríceps francês na polia": { t: "Corda com pegada neutra, cotovelos apontando para frente. Acima da cabeça o tríceps cresce mais que no pulley.", r: "Maeo et al. (2023), Eur J Sport Sci" },
+    "Tríceps no banco": { t: "Mãos na borda do banco, dedos para frente, na largura do quadril." },
+    "Elevação de pernas na barra": { w: 1.3, t: "Pronada, mãos um pouco além dos ombros; use straps se a pegada cansar." },
+    "Elevação de pernas no banco": { t: "Mãos segurando a borda do banco atrás da cabeça." },
     "Abdominal na polia": { img: "Cable_Crunch", cues: [
       "Ajoelhado, corda junto à cabeça.",
       "Enrole a coluna levando os cotovelos em direção às coxas (o quadril fica parado).",
@@ -262,6 +288,114 @@
       "Prenda o elástico na barra e apoie o joelho ou o pé nele.",
       "Puxe levando o peito em direção à barra, cotovelos para baixo.",
       "Desça até estender os braços. Use elásticos mais finos conforme evoluir."] },
+  });
+
+  // Exercícios adicionados na versão 2 da biblioteca
+  Object.assign(M, {
+    "Agachamento hack": { img: "Hack_Squat", cues: [
+      "Costas e ombros apoiados no encosto, pés no meio da plataforma na largura dos ombros.",
+      "Destrave e desça até a coxa passar da paralela, joelhos acompanhando os pés.",
+      "Suba empurrando com o pé inteiro, sem travar os joelhos no topo."] },
+    "Agachamento livre (peso do corpo)": { img: "Bodyweight_Squat", cues: [
+      "Pés na largura dos ombros, braços à frente para equilíbrio.",
+      "Desça empurrando o quadril para trás até a coxa passar da paralela.",
+      "Suba empurrando o chão. Fácil? Desça em 3 s ou faça pausa de 2 s embaixo."] },
+    "Passada com halteres": { img: "Dumbbell_Lunges", cues: [
+      "Halteres ao lado do corpo, dê um passo largo à frente.",
+      "Desça até o joelho de trás quase tocar o chão, tronco alto.",
+      "Empurre com o pé da frente para voltar. Alterne as pernas."] },
+    "Cadeira flexora (sentado)": { img: "Seated_Leg_Curl", cues: [
+      "Joelho alinhado ao eixo da máquina, rolo acima do calcanhar, coxa presa pelo apoio.",
+      "Incline levemente o tronco à frente: o posterior trabalha mais alongado.",
+      "Flexione os joelhos ao máximo, segure 1 s e volte devagar até quase estender."] },
+    "Stiff unilateral com halter": { img: "Stiff-Legged_Dumbbell_Deadlift", cues: [
+      "Halter na mão oposta à perna de apoio, joelho de apoio levemente flexionado.",
+      "Incline o tronco levando a outra perna para trás, quadril nivelado.",
+      "Desça até alongar o posterior e volte contraindo o glúteo. Troque de lado."] },
+    "Cadeira abdutora": { img: "Thigh_Abductor", cues: [
+      "Costas no encosto, pernas apoiadas nas almofadas.",
+      "Abra as pernas até o máximo confortável e segure 1 s.",
+      "Volte devagar sem deixar o peso bater. Tronco levemente à frente foca mais o glúteo."] },
+    "Caminhada lateral com elástico": { img: "Monster_Walk", cues: [
+      "Elástico acima dos joelhos ou nos tornozelos, joelhos levemente flexionados.",
+      "Dê passos laterais curtos mantendo o elástico sempre esticado.",
+      "Conte cada passo como 1 rep; vá e volte o mesmo número de passos."] },
+    "Panturrilha sentada": { img: "Seated_Calf_Raise", cues: [
+      "Sentado, almofada sobre as coxas perto dos joelhos, ponta dos pés na plataforma.",
+      "Desça o calcanhar até alongar bem e pause 1-2 s.",
+      "Suba o máximo e segure 1 s. Com o joelho dobrado o foco é o sóleo."] },
+    "Panturrilha sentada com halter": { img: "Dumbbell_Seated_One-Leg_Calf_Raise", cues: [
+      "Sentado, ponta do pé num degrau, halter apoiado sobre o joelho.",
+      "Desça alongando bem e pause 1-2 s.",
+      "Suba o máximo e segure 1 s. Troque de perna."] },
+    "Supino máquina": { img: "Leverage_Chest_Press", cues: [
+      "Ajuste o banco para as manoplas ficarem na linha do meio do peito.",
+      "Escápulas para trás, empurre até quase estender os cotovelos.",
+      "Volte devagar até sentir alongar o peito."] },
+    "Flexão com pausa embaixo": { img: "Pushups", cues: [
+      "Posição de flexão normal, corpo reto.",
+      "Desça em 3 s e segure 2 s com o peito quase no chão.",
+      "Empurre de volta. A pausa elimina o impulso e aumenta o estímulo."] },
+    "Voador (peck deck)": { img: "Butterfly", cues: [
+      "Banco ajustado para as mãos ficarem na altura do peito, costas apoiadas.",
+      "Feche os braços num arco até as manoplas se encontrarem.",
+      "Volte devagar até alongar o peito, sem passar muito da linha do ombro."] },
+    "Crucifixo inclinado com halteres": { img: "Incline_Dumbbell_Flyes", cues: [
+      "Banco a 30°, halteres acima do peito, cotovelos levemente flexionados.",
+      "Abra os braços num arco até alongar a parte alta do peito.",
+      "Volte pelo mesmo arco contraindo o peito."] },
+    "Puxada supinada": { img: "Underhand_Cable_Pulldowns", cues: [
+      "Palmas para você, mãos na largura dos ombros, coxas presas.",
+      "Puxe a barra até a parte alta do peito, cotovelos para baixo e junto ao corpo.",
+      "Suba devagar até alongar as costas."] },
+    "Remada curvada pegada neutra": { img: "Bent_Over_Two-Dumbbell_Row_With_Palms_In", cues: [
+      "Tronco inclinado ~45°, coluna neutra, palmas viradas uma para a outra.",
+      "Puxe os halteres até o quadril, cotovelos rentes ao corpo.",
+      "Desça controlando."] },
+    "Barra fixa supinada (chin-up)": { img: "Chin-Up", cues: [
+      "Palmas para você, mãos na largura dos ombros.",
+      "Puxe até o queixo passar da barra, peito em direção à barra.",
+      "Desça até estender os braços. Ainda não sobe? Faça só a descida em 3-5 s."] },
+    "Elevação lateral na polia": { img: "Cable_Seated_Lateral_Raise", cues: [
+      "Polia baixa, cabo passando à frente ou atrás do corpo, cotovelo levemente flexionado.",
+      "Eleve o braço para o lado até a altura do ombro.",
+      "Desça devagar. A polia mantém tensão também no início do movimento."] },
+    "Elevação lateral inclinada": { img: "One-Arm_Incline_Lateral_Raise", cues: [
+      "Deitado de lado num banco inclinado (~30-45°), halter na mão de cima.",
+      "Eleve o braço até a vertical, cotovelo levemente flexionado.",
+      "Desça devagar. Trabalha o deltoide mais alongado que a versão em pé."] },
+    "Rosca martelo": { img: "Hammer_Curls", cues: [
+      "Halteres ao lado do corpo, palmas viradas para o corpo.",
+      "Suba sem girar o punho e sem mover o cotovelo.",
+      "Desça devagar até estender totalmente. Trabalha também braquial e antebraço."] },
+    "Rosca martelo com elástico": { img: "Hammer_Curls", cues: [
+      "Pise no elástico, pontas nas mãos com palmas para dentro.",
+      "Flexione os cotovelos sem afastá-los do corpo.",
+      "Desça devagar resistindo ao elástico."] },
+    "Rosca inclinada com halteres": { img: "Incline_Dumbbell_Curl", cues: [
+      "Banco a 45-60°, costas apoiadas, braços pendurados atrás da linha do corpo.",
+      "Suba os halteres sem levar os cotovelos à frente.",
+      "Desça devagar até estender totalmente: o bíceps trabalha alongado."] },
+    "Tríceps coice com halter": { img: "Tricep_Dumbbell_Kickback", cues: [
+      "Tronco inclinado, braço colado ao corpo e paralelo ao chão.",
+      "Estenda o cotovelo até o braço ficar reto e segure 1 s.",
+      "Volte devagar sem mexer o ombro."] },
+    "Tríceps francês na polia": { img: "Cable_Rope_Overhead_Triceps_Extension", cues: [
+      "De costas para a polia, corda atrás da cabeça, cotovelos apontando para frente.",
+      "Estenda os cotovelos acima da cabeça sem abrir os braços.",
+      "Volte devagar até alongar bem o tríceps."] },
+    "Tríceps no banco": { img: "Bench_Dips", cues: [
+      "Mãos na borda de um banco atrás de você, pernas à frente.",
+      "Desça dobrando os cotovelos até ~90°, sem afundar os ombros.",
+      "Empurre de volta. Pés mais perto deixam mais fácil."] },
+    "Elevação de pernas na barra": { img: "Hanging_Leg_Raise", cues: [
+      "Pendurado na barra, ombros firmes (não solte o corpo).",
+      "Eleve as pernas enrolando o quadril para cima, sem balançar.",
+      "Desça devagar. Difícil? Faça com os joelhos dobrados."] },
+    "Elevação de pernas no banco": { img: "Flat_Bench_Lying_Leg_Raise", cues: [
+      "Deitado no banco, mãos segurando a borda atrás da cabeça.",
+      "Eleve as pernas e tire levemente o quadril do banco no final.",
+      "Desça devagar sem arquear a lombar."] },
   });
 
   /* Onde pegar: w = largura das mãos em múltiplos da largura dos ombros (para o desenho),
@@ -323,6 +457,32 @@
     "Tríceps na polia (corda)": { t: "Pegada neutra na corda, polegares para cima; abra as pontas no final." },
     "Tríceps francês com halter": { t: "As duas mãos em concha sob a cabeça do halter." },
     "Flexão diamante": { w: 0.3, t: "Mãos juntas sob o peito, polegares e indicadores formando um losango." },
+    "Agachamento hack": { t: "Mãos nas alças laterais da máquina; ombros firmes sob as almofadas." },
+    "Agachamento livre (peso do corpo)": { t: "Braços estendidos à frente ou mãos juntas no peito." },
+    "Passada com halteres": { t: "Halteres ao lado do corpo, pegada neutra (palmas para dentro)." },
+    "Cadeira flexora (sentado)": { t: "Segure as manoplas laterais. Sentado gera mais hipertrofia do posterior que deitado, porque o músculo trabalha mais alongado.", r: "Maeo et al. (2021), Med Sci Sports Exerc" },
+    "Stiff unilateral com halter": { t: "Halter na mão oposta à perna de apoio; a mão livre pode tocar uma parede para equilíbrio." },
+    "Cadeira abdutora": { t: "Segure as manoplas laterais para estabilizar o quadril no banco." },
+    "Caminhada lateral com elástico": { t: "Mãos na cintura; elástico acima dos joelhos ou nos tornozelos." },
+    "Panturrilha sentada": { t: "Mãos sobre a almofada para estabilizar. Joelho dobrado foca o sóleo." },
+    "Panturrilha sentada com halter": { t: "Segure o halter na vertical sobre o joelho da perna que trabalha." },
+    "Supino máquina": { t: "Pegada pronada ou neutra (se a máquina tiver), manoplas na linha do meio do peito." },
+    "Flexão com pausa embaixo": { w: 1.3, t: "Mãos um pouco além dos ombros, na linha do peito." },
+    "Voador (peck deck)": { t: "Pegada neutra nas manoplas verticais (ou antebraços nas almofadas), cotovelos na altura dos ombros." },
+    "Crucifixo inclinado com halteres": { t: "Pegada neutra (palmas uma para a outra), cotovelos levemente flexionados." },
+    "Puxada supinada": { w: 1.0, t: "Supinada (palmas para você), mãos na largura dos ombros. Envolve mais o bíceps." },
+    "Remada curvada pegada neutra": { t: "Pegada neutra (palmas uma para a outra)." },
+    "Barra fixa supinada (chin-up)": { w: 1.0, t: "Supinada (palmas para você), mãos na largura dos ombros." },
+    "Elevação lateral na polia": { t: "Pegada neutra na manopla, sem girar o polegar para baixo." },
+    "Elevação lateral inclinada": { t: "Pegada neutra, polegar para cima." },
+    "Rosca martelo": { t: "Neutra (palmas para o corpo) durante todo o movimento." },
+    "Rosca martelo com elástico": { t: "Neutra (palmas para o corpo)." },
+    "Rosca inclinada com halteres": { t: "Supinada (palmas para frente), braços atrás da linha do corpo para alongar o bíceps." },
+    "Tríceps coice com halter": { t: "Pegada neutra; o braço fica parado colado ao corpo." },
+    "Tríceps francês na polia": { t: "Corda com pegada neutra, cotovelos apontando para frente. Acima da cabeça o tríceps cresce mais que no pulley.", r: "Maeo et al. (2023), Eur J Sport Sci" },
+    "Tríceps no banco": { t: "Mãos na borda do banco, dedos para frente, na largura do quadril." },
+    "Elevação de pernas na barra": { w: 1.3, t: "Pronada, mãos um pouco além dos ombros; use straps se a pegada cansar." },
+    "Elevação de pernas no banco": { t: "Mãos segurando a borda do banco atrás da cabeça." },
     "Abdominal na polia": { t: "Corda ao lado da cabeça, mãos junto às orelhas." },
     "Abdominal com carga": { t: "Anilha ou halter abraçado ao peito." },
     "Prancha / abdominal": { t: "Antebraços paralelos, mãos soltas ou unidas." },
