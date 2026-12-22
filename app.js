@@ -117,7 +117,7 @@
   function openDemo(ex) {
     const m = MD.media(ex.name);
     const g = m && m.grip;
-    const su = window.SETUP && SETUP.info(ex.name);
+    const su = window.SETUP && SETUP.info(ex.name, ex.muscle, ex.sec);
     const sheet = document.getElementById("sheet");
     sheet.innerHTML = `<div class="sheet-card" role="dialog" aria-modal="true" aria-label="${esc(ex.name)}">
       <div class="grab"></div>
@@ -127,7 +127,7 @@
       <div class="phases"><span>Início</span><span>Fim</span></div>
       <div class="pills"><span>${ex.sets} séries</span><span>${ex.repMin}-${ex.repMax} reps</span><span>RIR ${ex.rir}</span><span>${mmss(ex.rest)} descanso</span></div>
       ${su ? `<section class="sec"><h3>${ic("target")} Posição e ajustes</h3>${su.svg}
-        <div class="fx-legend"><span><i></i>mãos</span>${su.foot ? `<span><i class="f"></i>pés</span>` : ""}</div>
+        <div class="fx-legend"><span><i class="m"></i>${esc(ex.muscle)}</span>${ex.sec ? `<span><i class="m2"></i>${esc(ex.sec)}</span>` : ""}<span><i class="r"></i>mãos</span>${su.foot ? `<span><i class="f"></i>pés</span>` : ""}</div>
         <ul class="setup-list">${su.set.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
       ${g ? `<section class="sec"><h3>${ic("hand")} Onde pegar</h3>${g.w ? gripSvg(g.w) : ""}<p>${esc(g.t)}</p>${g.r ? `<p class="ref">${esc(g.r)}</p>` : ""}</section>` : ""}
       ${m ? `<section class="sec"><h3>${ic("target")} Como fazer</h3><ol class="cues">${m.cues.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>
