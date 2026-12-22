@@ -632,6 +632,7 @@
         <p class="small">Seus dados ficam só neste iPhone. Salve um backup de vez em quando (ex.: no app Arquivos ou iCloud).</p>
         <div class="row wrap" style="margin-top:10px"><button class="btn small" id="export">${ic("download")} Salvar backup</button>
         <label class="btn small ghost" style="margin:0">${ic("upload")} Restaurar<input type="file" id="import" accept="application/json,.json" hidden></label></div></div>
+      <p class="small muted center" style="margin-top:14px">Versão do app: ${esc(window.APP_VERSION || "?")}</p>
       <h2>Base científica</h2>
       <div class="card"><details><summary>${ic("book")} Como o app decide</summary><ul class="refs">
         <li><b>Volume:</b> 10-20 séries/semana por músculo — Schoenfeld, Ogborn & Krieger (2017), J Sports Sci; Pelland et al. (2024).</li>
@@ -861,7 +862,17 @@
   }
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
-    navigator.serviceWorker.register("sw.js");
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => reg.update()).catch(() => {});
+    // quando uma versão nova assume, recarrega uma vez para usar os arquivos novos
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || reloaded) return;
+      reloaded = true; location.reload();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+    });
     navigator.serviceWorker.ready.then(prefetchMedia);
   }
   // Baixa as demonstrações do programa para funcionar offline na academia
