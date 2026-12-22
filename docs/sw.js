@@ -1,17 +1,24 @@
 // Cache para funcionar offline na academia. Mude a versão a cada atualização.
-const CACHE = "meu-treino-v2";
-const FILES = ["./", "index.html", "app.js", "logic.js", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
+const CACHE = "meu-treino-v3";
+const FILES = ["./", "index.html", "app.js", "logic.js", "media.js", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
   self.skipWaiting();
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== MEDIA_CACHE).map((k) => caches.delete(k)))));
   self.clients.claim();
+});
+// Demonstrações: cache próprio, baixadas uma vez e usadas offline
+const MEDIA_CACHE = "meu-treino-media-v1";
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET" || !new URL(e.request.url).pathname.includes("/ex/")) return;
+  e.respondWith(caches.open(MEDIA_CACHE).then((c) => c.match(e.request).then((hit) => hit ||
+    fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
 });
 // Rede primeiro (pega atualizações), cache se estiver offline
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
+  if (e.request.method !== "GET" || new URL(e.request.url).pathname.includes("/ex/")) return;
   e.respondWith(
     fetch(e.request).then((r) => {
       const copy = r.clone();

@@ -108,6 +108,46 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .tag.tech { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
 select.mini { width: auto; padding: 4px 8px; font-size: 15px; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+/* ---- visual ---- */
+.card { box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 2px 8px rgba(16,24,40,.04); }
+.eyebrow { font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 8px; }
+.stats div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; text-align: center; }
+.stats b { display: block; font-size: 19px; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 12px; color: var(--muted); }
+.progress { height: 4px; background: var(--chip); border-radius: 99px; overflow: hidden; margin-bottom: 10px; }
+.progress i { display: block; height: 100%; background: var(--up); transition: width .3s; }
+.card.ex.complete { border-color: color-mix(in srgb, var(--up) 55%, var(--line)); }
+.ex-top { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.ex-title { flex: 1; min-width: 0; }
+.ex-title .link { padding: 2px 0 0; font-size: 14px; }
+.demo-btn { position: relative; flex: none; border: 0; padding: 0; background: none; border-radius: 12px; }
+.demo-btn .play { position: absolute; right: 4px; bottom: 4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 10px; background: rgba(0,0,0,.6); color: #fff; }
+.demo { position: relative; overflow: hidden; background: #e9e9e9; border-radius: 12px; }
+.demo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.demo img:last-child { animation: phase 2.6s ease-in-out infinite; }
+.demo.still img:last-child { animation: none; opacity: 0; }
+@keyframes phase { 0%, 35% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }
+.demo.thumb { width: 84px; height: 84px; }
+.demo.thumb.sm { width: 56px; height: 56px; border-radius: 10px; }
+.demo.big { width: 100%; aspect-ratio: 3 / 2; margin-top: 10px; }
+.demo.big img { object-fit: contain; background: #fff; }
+.demo.none { background: var(--chip); }
+.phases { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.sheet { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.45); display: none; align-items: flex-end; justify-content: center; }
+.sheet.show { display: flex; animation: fade .2s; }
+.sheet-card { background: var(--card); width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto;
+  border-radius: 20px 20px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); animation: rise .25s ease-out; }
+.grab { width: 40px; height: 5px; border-radius: 99px; background: var(--line); margin: 4px auto 10px; }
+.icon-btn { border: 0; background: var(--chip); color: var(--text); width: 32px; height: 32px; border-radius: 50%; font-size: 15px; flex: none; }
+ol.cues { padding-left: 20px; margin: 6px 0 10px; }
+ol.cues li { margin: 6px 0; }
+a.btn { text-align: center; text-decoration: none; margin-top: 12px; }
+body.noscroll { overflow: hidden; }
+@keyframes rise { from { transform: translateY(40px); opacity: .6; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet.show, .sheet-card { animation: none; } }
 .refs li { margin: 6px 0; font-size: 14px; }
 </style>
 </head>
@@ -124,7 +164,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
   <button data-tab="progresso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19h16M7 16l4-5 3 3 5-7"/></svg>Progresso</button>
   <button data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Ajustes</button>
 </nav>
+<div id="sheet" class="sheet"></div>
 <script src="logic.js"></script>
+<script src="media.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
