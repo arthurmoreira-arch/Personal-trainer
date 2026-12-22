@@ -287,6 +287,10 @@ body.noscroll { overflow: hidden; }
 
 /* listas, programa, progresso */
 .card.list { padding: 6px 16px; }
+.pr-card { border-color: color-mix(in srgb, #f5b300 55%, var(--line)); background: color-mix(in srgb, #f5b300 8%, var(--card)); }
+.pr-row { padding: 8px 0; border-top: 1px solid var(--line); } .pr-row:first-of-type { border-top: 0; }
+.pr-row span { display: block; font-size: 13.5px; color: var(--muted); }
+.rec { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .ev { display: inline-block; font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 999px; vertical-align: 1px; }
 .ev-forte { background: var(--up-soft); color: var(--up); }
 .ev-moderada { background: var(--hold-soft); color: var(--hold); }
@@ -413,10 +417,10 @@ nav.tabs button.on { color: var(--accent); }
   <button data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0115 0"/></svg>Perfil</button>
 </nav>
 <div id="sheet" class="sheet"></div>
-<script>window.APP_VERSION = "10";</script>
-<script src="logic.js?v=10"></script>
-<script src="media.js?v=10"></script>
-<script src="setup.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script>window.APP_VERSION = "11";</script>
+<script src="logic.js?v=11"></script>
+<script src="media.js?v=11"></script>
+<script src="setup.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

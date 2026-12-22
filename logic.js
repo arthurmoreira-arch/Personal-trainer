@@ -203,9 +203,9 @@
       const low = Object.keys(vol).filter((m) => vol[m] < Math.min(10, targetFor(m, exp)));
       const mins = plan.days.map((d) => Math.round(dayMinutes(d)));
       out.push(low.length
-        ? { t: "Seu tempo limita o volume",
-            d: `Com ${plan.days.length} treinos de ${profile.minutes} min, ${low.join(", ")} ficam abaixo de 10 séries por semana. ` +
-               "Você ainda vai evoluir (ganhos aparecem mesmo com menos de 5 séries/semana), mas mais devagar. Para resultado máximo, aumente o tempo ou os dias.",
+        ? { t: Number(profile.minutes) ? "Seu tempo limita o volume" : "Poucos dias para o volume ideal",
+            d: `Com ${plan.days.length} treinos de ${Number(profile.minutes) ? profile.minutes + " min" : "duração livre"}, ${low.join(", ")} ficam abaixo de 10 séries por semana. ` +
+               "Você ainda vai evoluir (ganhos aparecem mesmo com menos de 5 séries/semana), mas mais devagar. " + (Number(profile.minutes) ? "Para resultado máximo, aumente o tempo ou os dias." : "Cada treino já está no limite que mantém a qualidade das séries (~2 h); para resultado máximo, treine mais dias."),
             r: "Schoenfeld, Ogborn & Krieger (2017), J Sports Sci; Pelland et al. (2024)" }
         : { t: "Volume na faixa ideal",
             d: `Cada músculo grande recebe ${Math.min(...Object.entries(vol).filter(([m]) => targetFor(m, exp) > 8).map(([, v]) => v)).toLocaleString("pt-BR")} ou mais séries por semana (contando 0,5 quando ele ajuda em outro exercício), treinado 2x ou mais. Cada treino leva ~${Math.min(...mins)}-${Math.max(...mins)} min com aquecimento.`,
@@ -248,9 +248,12 @@
     const equip = profile.equipment || "gym";
     const exp = profile.experience || "iniciante";
     const goal = profile.goal || "hipertrofia";
-    const minutes = Number(profile.minutes) || 60;
-    // Até 50 min o app junta exercícios em supersets, que economizam ~1/3 do tempo
-    const budget = minutes <= 50 ? minutes * 1.25 : minutes;
+    // minutes = 0 → "sem limite": monta pelo volume ideal, sem cortar nada pelo tempo
+    const unlimited = Number(profile.minutes) === 0;
+    const minutes = unlimited ? 0 : Number(profile.minutes) || 60;
+    // Até 50 min o app junta exercícios em supersets, que economizam ~1/3 do tempo.
+    // Sem limite: teto de segurança de ~2h por sessão (o volume é que manda).
+    const budget = unlimited ? 120 : minutes <= 50 ? minutes * 1.25 : minutes;
     const bm = bodyMetrics(profile);
     const obese = !!(bm && bm.bmi >= 30);
     const fem = profile.sex === "f";
@@ -270,20 +273,28 @@
         repMin: s.repMin,
         repMax: s.repMax,
         rir: s.rir,
-        rest: fem && pat.type === "isolation" ? Math.max(60, s.rest - 15) : s.rest,
+        // sem limite de tempo: +30 s nos compostos (descanso maior = mais desempenho nas séries; Schoenfeld et al., 2016)
+        rest: (fem && pat.type === "isolation" ? Math.max(60, s.rest - 15) : s.rest) + (unlimited && pat.type === "compound" && goal !== "forca" ? 30 : 0),
         load: null,
         step: equip === "bw" ? 0 : 1,
       };
     };
 
     // 1) Cada treino recebe exercícios na ordem de prioridade enquanto couberem no tempo
+    const running = {};  // volume semanal acumulado (para o modo sem limite)
     const plan = TEMPLATES[days].map(([name, slots]) => {
       const day = { name, exercises: [] };
       for (const p of slots) {
         const e = make(name, p, day.exercises.length === 0);
         const names = day.exercises.map((x) => x.name);
         if (names.includes(e.name)) continue;  // sem repetir exercício no mesmo dia
-        if (dayMinutes(day) + exMinutes(e) <= budget || day.exercises.length < 3) day.exercises.push(e);
+        // sem limite: não adiciona exercício para músculo que já bateu a meta semanal
+        if (unlimited && day.exercises.length >= 4 && (running[e.muscle] || 0) >= targetFor(e.muscle, exp)) continue;
+        if (dayMinutes(day) + exMinutes(e) <= budget || day.exercises.length < 3) {
+          day.exercises.push(e);
+          running[e.muscle] = (running[e.muscle] || 0) + e.sets;
+          if (e.sec) running[e.sec] = (running[e.sec] || 0) + e.sets * 0.5;
+        }
       }
       return day;
     });
@@ -420,7 +431,7 @@
    */
   function assignTechniques(plan) {
     const p = plan.profile, exp = p.experience || "iniciante";
-    const short = Number(p.minutes) <= 50;
+    const short = Number(p.minutes) > 0 && Number(p.minutes) <= 50;
     const vol = weeklyVolume(plan);
     const low = new Set(Object.keys(vol).filter((m) => vol[m] < targetFor(m, exp)));
     const ctx = { short, low };
@@ -693,6 +704,52 @@
   }
 
   // ------------------------------------------------------------------ //
+  // Recordes pessoais (por nome do exercício)
+  // e1RM só com séries de até 15 reps: acima disso a fórmula de Epley perde
+  // precisão (LeSuer et al., 1997). Peso do corpo: recorde de repetições.
+  // ------------------------------------------------------------------ //
+  function entryBests(e) {
+    const reps = (e.reps || []).filter((r) => r > 0);
+    if (!reps.length) return null;
+    const load = e.load || 0, out = {};
+    if (load > 0) {
+      out.load = { v: load, reps: Math.max(...reps) };
+      const valid = reps.filter((r) => r <= 15);
+      if (valid.length) { const r = Math.max(...valid); out.e1rm = { v: Math.round(e1rm(load, r, e.rir) * 10) / 10, load, reps: r }; }
+    } else out.reps = { v: Math.max(...reps) };
+    return out;
+  }
+  function personalRecords(logs) {
+    const recs = {};
+    for (const l of logs) for (const e of l.entries) {
+      const b = entryBests(e); if (!b) continue;
+      const r = recs[e.name] || (recs[e.name] = {});
+      for (const k of ["load", "e1rm", "reps"]) if (b[k] && (!r[k] || b[k].v > r[k].v)) r[k] = { ...b[k], date: l.date };
+    }
+    return recs;
+  }
+  // Recordes batidos por um registro novo (sem contar a 1ª vez do exercício)
+  function newRecords(entry, logs) {
+    const prev = personalRecords(logs)[entry.name], b = entryBests(entry);
+    if (!prev || !b) return [];
+    const out = [];
+    if (b.load && prev.load && b.load.v > prev.load.v) out.push({ k: "load", txt: `Maior carga: ${fmt(b.load.v)} kg (antes ${fmt(prev.load.v)} kg)` });
+    if (b.e1rm && prev.e1rm && b.e1rm.v > prev.e1rm.v + 0.05) out.push({ k: "e1rm", txt: `Força estimada (1RM): ${fmt(b.e1rm.v)} kg (antes ${fmt(prev.e1rm.v)} kg)` });
+    if (b.reps && prev.reps && b.reps.v > prev.reps.v) out.push({ k: "reps", txt: `Mais repetições: ${b.reps.v} (antes ${prev.reps.v})` });
+    return out;
+  }
+
+  // Duração real dos treinos: só informação; o app nunca corta séries por causa dela
+  function durationStats(logs, plan, n = 6) {
+    const rec = logs.filter((l) => l.durationMin > 0).slice(-n);
+    if (!rec.length) return null;
+    const avg = Math.round(rec.reduce((a, l) => a + l.durationMin, 0) / rec.length);
+    const est = rec.map((l) => plan.days[l.dayIndex] ? dayMinutes(plan.days[l.dayIndex]) : null).filter(Boolean);
+    const planned = est.length ? Math.round(est.reduce((a, b) => a + b, 0) / est.length) : null;
+    return { avg, planned, n: rec.length };
+  }
+
+  // ------------------------------------------------------------------ //
   // Feedback semanal (regras, sem IA)
   // ------------------------------------------------------------------ //
   function exerciseHistory(logs, exId) {
@@ -744,6 +801,10 @@
     if (stalled.length && !(stalled.length >= 2 && weeksSince >= 4)) {
       todo.push("Nos estagnados: confira sono (7-9 h), técnica e amplitude completa; se seguir assim, troque a variação.");
     }
+    const ds = durationStats(logs, plan);
+    if (ds && ds.n >= 3 && Number(plan.profile.minutes) > 0 && ds.avg > plan.profile.minutes * 1.2) {
+      todo.push(`Seus treinos estão levando ~${ds.avg} min (você escolheu ${plan.profile.minutes}). Se o tempo não é problema, escolha "Sem limite" no perfil: o programa passa a priorizar o melhor estímulo. O app nunca corta séries sozinho.`);
+    }
     if (done < planned) todo.push(`Deixe os ${planned} treinos marcados na agenda com dia e horário fixos.`);
     if (!week.length) todo.push("Registre os treinos no app para eu conseguir acompanhar sua progressão.");
     if (!todo.length) todo.push("Siga o plano: mantenha as cargas indicadas e busque +1 rep por série.");
@@ -767,7 +828,7 @@
     return Number.isInteger(x) ? String(x) : x.toFixed(1).replace(".", ",");
   }
 
-  const PT = { activeTech, techOptionsFor, techCandidates, EXCLUDED, alternatives, swapExercise, warmupSets, mesoInfo, targetRir, recomputeExercise, MESO_WEEKS, dayMinutes, TARGET, targetFor, bodyMetrics, planRationale, bodyweightLoad, BW_FRACTION, REGRESSION, PATTERNS, TEMPLATES, TECHNIQUES, assignTechniques, adaptTechnique, techLoads, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
+  const PT = { entryBests, personalRecords, newRecords, durationStats, activeTech, techOptionsFor, techCandidates, EXCLUDED, alternatives, swapExercise, warmupSets, mesoInfo, targetRir, recomputeExercise, MESO_WEEKS, dayMinutes, TARGET, targetFor, bodyMetrics, planRationale, bodyweightLoad, BW_FRACTION, REGRESSION, PATTERNS, TEMPLATES, TECHNIQUES, assignTechniques, adaptTechnique, techLoads, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
                exerciseHistory, weeklyFeedback, today, addDays, daysBetween, fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = PT;
   else root.PT = PT;

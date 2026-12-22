@@ -309,8 +309,9 @@
       body = `<div class="num-grid">${[2, 3, 4, 5, 6].map((d) => `<button class="num ${Number(p.days) === d ? "on" : ""}" data-field="days" data-v="${d}">${d}</button>`).join("")}</div>
         ${p.days ? `<div class="hint center">Divisão: <b>${SPLIT[p.days]}</b></div>` : ""}`;
     } else if (step === "minutes") {
-      q = "Quanto tempo por treino?"; sub = "Até 50 min, o app usa supersets para manter o volume em menos tempo.";
-      body = [[40, "40 minutos"], [50, "50 minutos"], [60, "1 hora"], [75, "1h15"], [90, "1h30"]].map(([v, l]) => option("minutes", v, l, "", "clock")).join("");
+      q = "Quanto tempo por treino?"; sub = "Se o tempo não importa, escolha Sem limite: o programa prioriza o melhor estímulo. Com tempo curto (até 50 min), o app usa supersets para manter o volume.";
+      body = option("minutes", 0, "Sem limite", "O melhor treino possível: volume ideal, descanso completo, sem cortar nada pelo tempo", "star") +
+        [[40, "40 minutos"], [50, "50 minutos"], [60, "1 hora"], [75, "1h15"], [90, "1h30"]].map(([v, l]) => option("minutes", v, l, "", "clock")).join("");
     } else if (step === "equipment") {
       q = "Onde você vai treinar?";
       body = Object.entries(EQUIP).map(([k, [t, s, i]]) => option("equipment", k, t, s, i)).join("");
@@ -480,9 +481,15 @@
       entries.push(entry);
     }
     if (!entries.length) return alert("Preencha as repetições de pelo menos um exercício.");
-    S.logs.push({ date: PT.today(), dayIndex: di, dayName: day.name, entries });
+    for (const en of entries) { const pr = PT.newRecords(en, S.logs); if (pr.length) en.prs = pr; }
+    const log = { date: PT.today(), dayIndex: di, dayName: day.name, entries };
+    if (S.draft.startedAt) {
+      const min = Math.round((Date.now() - S.draft.startedAt) / 60000) + 3; // + ~3 min até a 1ª série
+      if (min >= 5 && min <= 240) log.durationMin = min;
+    }
+    S.logs.push(log);
     S.draft = null;
-    lastResult = { dayName: day.name, entries };
+    lastResult = { dayName: day.name, entries, durationMin: log.durationMin, planned: Math.round(PT.dayMinutes(day)) };
     save();
     render();
   }
@@ -494,13 +501,17 @@
     const ups = r.entries.filter((e) => e.decision === "aumentar").length;
     const sets = r.entries.reduce((a, e) => a + e.reps.length, 0);
     const vol = r.entries.reduce((a, e) => a + (e.load || e.eff || 0) * e.reps.reduce((x, y) => x + y, 0), 0);
+    const prs = r.entries.filter((e) => e.prs);
     $app.innerHTML = `${head("Treino concluído", r.dayName)}
       <section class="hero done-hero"><div class="trophy">${ic("star")}</div>
         <div class="hero-stats3"><div><b>${r.entries.length}</b><span>exercícios</span></div><div><b>${sets}</b><span>séries</span></div><div><b>${fmt(Math.round(vol))}</b><span>kg volume</span></div></div>
-        ${ups ? `<div class="hero-sub">${ups} ${ups === 1 ? "exercício para subir" : "exercícios para subir"} a carga no próximo treino 🎉</div>` : ""}</section>
+        ${ups ? `<div class="hero-sub">${ups} ${ups === 1 ? "exercício para subir" : "exercícios para subir"} a carga no próximo treino 🎉</div>` : ""}
+        ${r.durationMin ? `<div class="hero-sub">${ic("clock")} Duração: ${r.durationMin} min</div>` : ""}</section>
+      ${prs.length ? `<div class="card pr-card"><h3>🏆 ${prs.length === 1 ? "Novo recorde pessoal" : prs.length + " novos recordes pessoais"}</h3>
+        ${prs.map((e) => `<div class="pr-row"><b>${esc(e.name)}</b>${e.prs.map((x) => `<span>${esc(x.txt)}</span>`).join("")}</div>`).join("")}</div>` : ""}
       <h2>Próximo treino</h2>
       ${r.entries.map((e) => `<div class="card result ${e.decision}">
-        <div class="row between"><h3>${esc(e.name)}</h3><span class="badge ${e.decision}">${ic(icon[e.decision])}${word[e.decision]}</span></div>
+        <div class="row between"><h3>${e.prs ? "🏆 " : ""}${esc(e.name)}</h3><span class="badge ${e.decision}">${ic(icon[e.decision])}${word[e.decision]}</span></div>
         <div class="meta">${e.load ? fmt(e.load) + " kg" : "corpo"} × ${e.reps.join(", ")}${e.extra ? ` + ${e.extra} (${TECH_SHORT[e.tech] || "extra"})` : ""}${e.rir != null ? ` · RIR ${e.rir}` : ""}</div>
         <div class="msg">${esc(e.msg)}</div>
         ${e.note ? `<div class="hint">${esc(e.note)}</div>` : ""}</div>`).join("")}
@@ -518,7 +529,7 @@
       <section class="hero">
         <div class="hero-main"><div><div class="hero-lbl">Objetivo</div><div class="hero-title">${esc(gName)}</div>
         <div class="hero-sub">${esc(SPLIT[S.plan.days.length])}</div></div><div class="hero-ic">${ic(gIc)}</div></div>
-        <div class="hero-stats3"><div><b>${S.plan.days.length}x</b><span>por semana</span></div><div><b>${p.minutes}</b><span>min/treino</span></div><div><b>${esc({ iniciante: "Inic.", intermediario: "Interm.", avancado: "Avanç." }[p.experience] || "—")}</b><span>nível</span></div></div>
+        <div class="hero-stats3"><div><b>${S.plan.days.length}x</b><span>por semana</span></div><div><b>${Number(p.minutes) ? p.minutes : "Livre"}</b><span>${Number(p.minutes) ? "min/treino" : "duração"}</span></div><div><b>${esc({ iniciante: "Inic.", intermediario: "Interm.", avancado: "Avanç." }[p.experience] || "—")}</b><span>nível</span></div></div>
       </section>
       ${(S.plan.libVersion || 1) < 2 ? `<div class="card upd"><h3>${ic("star")} Programa novo disponível</h3>
         <p class="small">Agora com 85 exercícios, variação entre os treinos A e B e volume semanal ajustado ao seu tempo. Seu histórico e as cargas dos exercícios que continuarem são mantidos.</p>
@@ -582,6 +593,26 @@
   }
 
   // ---- Progresso ----
+  function recordsCard() {
+    const recs = PT.personalRecords(S.logs);
+    const names = Object.keys(recs);
+    const rows = names.map((n) => {
+      const r = recs[n], d = (r.e1rm || r.load || r.reps).date;
+      const main = r.load ? `<b>${fmt(r.load.v)} kg</b> × ${r.load.reps}` : `<b>${r.reps.v} reps</b>`;
+      return { n, d, html: `<div class="rec"><div><b>${esc(n)}</b><div class="meta">${main}${r.e1rm ? ` · 1RM est. ${fmt(r.e1rm.v)} kg` : ""}</div></div><span class="meta">${esc(dateBR(d))}</span></div>` };
+    }).sort((a, b) => (a.d < b.d ? 1 : -1));
+    if (!rows.length) return "";
+    return `<h2>🏆 Recordes pessoais</h2><div class="card list">${rows.slice(0, 12).map((x) => x.html).join("")}
+      <p class="ref">Maior carga e maior força estimada (1RM pela fórmula de Epley ajustada pelo RIR, só com séries de até 15 reps). O app detecta sozinho quando você bate um recorde.</p></div>`;
+  }
+  function durationCard() {
+    const ds = PT.durationStats(S.logs, S.plan);
+    if (!ds) return "";
+    const free = !Number(S.plan.profile.minutes);
+    return `<h2>Duração dos treinos</h2><div class="card"><div class="row between"><span>Média dos últimos ${ds.n}</span><b>${ds.avg} min</b></div>
+      ${ds.planned ? `<div class="row between small muted"><span>Estimativa do programa</span><span>~${ds.planned} min</span></div>` : ""}
+      <p class="small muted" style="margin-top:8px">${free ? "Você escolheu treinar sem limite de tempo: a duração é só informativa e nunca reduz o seu treino." : "Só informativo: o app nunca corta séries ou exercícios por causa da duração. Se o tempo não for problema, escolha \"Sem limite\" no perfil."}</p></div>`;
+  }
   function viewProgresso() {
     if (!S.plan) return viewWelcome();
     const fb = PT.weeklyFeedback(S);
@@ -600,9 +631,11 @@
       <div class="card fb good"><h3>${ic("check")} O que foi bem</h3>${list(fb.good)}</div>
       <div class="card fb bad"><h3>${ic("alert")} O que atrapalha</h3>${list(fb.bad)}</div>
       <div class="card fb todo"><h3>${ic("target")} Para esta semana</h3>${list(fb.todo)}</div>
+      ${recordsCard()}
+      ${durationCard()}
       <h2>Histórico</h2>
       ${S.logs.length ? `<div class="card list">${S.logs.map((l, i) => [l, i]).reverse().slice(0, 30).map(([l, i]) => `<div class="hist">
-        <div><b>${esc(l.dayName)}</b><div class="meta">${esc(dateBR(l.date))} · ${l.entries.length} exercícios · ${l.entries.reduce((a, e) => a + e.reps.length, 0)} séries</div></div>
+        <div><b>${esc(l.dayName)}</b><div class="meta">${esc(dateBR(l.date))} · ${l.entries.length} exercícios · ${l.entries.reduce((a, e) => a + e.reps.length, 0)} séries${l.durationMin ? ` · ${l.durationMin} min` : ""}${l.entries.some((e) => e.prs) ? " · 🏆" : ""}</div></div>
         <button class="btn small ghost" data-log="${i}">Editar</button></div>`).join("")}</div>` : `<p class="muted small">Nenhum treino registrado ainda.</p>`}
       <h2>Evolução por exercício</h2>
       ${exs.length ? exs.map((ex) => {
@@ -640,7 +673,7 @@
         ${row("scale", "Altura · Peso", bm ? `${bm.heightCm} cm · ${fmt(bm.weightKg)} kg` : "—")}
         ${row("info", "IMC", bm ? `${String(bm.bmi).replace(".", ",")} (${bm.cls})` : "—")}
         ${row("target", "Objetivo", (GOALS[p.goal] || [])[0] || "—")}
-        ${row("calendar", "Frequência", `${p.days}x/semana · ${p.minutes} min`)}
+        ${row("calendar", "Frequência", `${p.days}x/semana · ${Number(p.minutes) ? p.minutes + " min" : "sem limite de tempo"}`)}
         ${row("dumbbell", "Local", (EQUIP[p.equipment] || [])[0] || "—")}
         <button class="btn ghost" id="wiz-start" style="margin-top:12px">Editar perfil e refazer programa</button>
         ${bm ? "" : `<p class="hint">Responda altura, peso e gênero para o programa se adaptar ao seu corpo.</p>`}
@@ -750,6 +783,7 @@
       input.focus(); input.classList.add("shake"); setTimeout(() => input.classList.remove("shake"), 400); return;
     }
     e.done[i] = !e.done[i];
+    if (e.done[i] && S.draft && !S.draft.startedAt) S.draft.startedAt = Date.now();
     save();
     const row = btn.closest(".set-row"); row.classList.toggle("done", e.done[i]); btn.setAttribute("aria-pressed", e.done[i]);
     const ex = findEx(id);
