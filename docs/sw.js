@@ -1,5 +1,5 @@
 // Cache para funcionar offline na academia. Mude a versão a cada atualização.
-const CACHE = "meu-treino-v7";
+const CACHE = "meu-treino-v8";
 const FILES = ["./", "index.html", "app.js", "logic.js", "media.js", "setup.js", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));

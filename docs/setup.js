@@ -33,8 +33,8 @@
     bench(x1, x2, y) { return `<rect x="${x1}" y="${y}" width="${x2 - x1}" height="7" rx="3.5" class="fx-eqf"/>` + line([x1 + 8, y + 7], [x1 + 8, GROUND], "fx-eq") + line([x2 - 8, y + 7], [x2 - 8, GROUND], "fx-eq"); },
     box(x1, x2, top) { return `<rect x="${x1}" y="${top}" width="${x2 - x1}" height="${GROUND - top}" rx="4" class="fx-eqf"/>`; },
     leg(p) { return line(p, [p[0], GROUND], "fx-eq"); },
-    plate(p, r = 15) { return `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" class="fx-plate"/><circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="2.5" class="fx-dot"/>`; },
-    db(p) { return `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="7.5" class="fx-plate"/>`; },
+    plate(p, r = 15) { return `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" class="fx-plate"/><circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r * 0.55}" class="fx-plin"/><circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="2.8" class="fx-dot"/>`; },
+    db(p) { const x = r1(p[0]), y = r1(p[1]); return `<rect x="${x - 9}" y="${y - 2}" width="18" height="4" rx="2" class="fx-dbh"/><rect x="${x - 12}" y="${y - 6}" width="6" height="12" rx="2" class="fx-plate"/><rect x="${x + 6}" y="${y - 6}" width="6" height="12" rx="2" class="fx-plate"/>`; },
     roller(p) { return `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="6.5" class="fx-roll"/>`; },
     handle(p) { return `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="4" class="fx-dot"/>`; },
     column(x, py) { return `<rect x="${x - 6}" y="10" width="12" height="${GROUND - 10}" rx="3" class="fx-eqf"/><circle cx="${x}" cy="${py}" r="6" class="fx-roll"/>`; },
@@ -58,9 +58,9 @@
     back: { ua: -125, fa: 50 }, ohtri: { ua: 100, fa: -115 }, push: { ua: -95, fa: 5 }, hips: { ua: -115, fa: 35 },
   };
   // flexões: corpo reto, cabeça à esquerda
-  const PUSH = { hip: [178, 141], t: 160, th: -20, sh: -20, f: -70, ua: -90, fa: -90 };
-  const PUSH_INC = { hip: [168, 120], t: 136, th: -44, sh: -44, f: -60, ua: -90, fa: -90 };
-  const PUSH_DEC = { hip: [160, 126], t: 182, th: 2, sh: 2, f: -80, ua: -95, fa: -85 };
+  const PUSH = { prone: 1, hip: [178, 141], t: 160, th: -20, sh: -20, f: -70, ua: -90, fa: -90 };
+  const PUSH_INC = { prone: 1, hip: [168, 120], t: 136, th: -44, sh: -44, f: -60, ua: -90, fa: -90 };
+  const PUSH_DEC = { prone: 1, hip: [160, 126], t: 182, th: 2, sh: 2, f: -80, ua: -95, fa: -85 };
   // deitado no banco reto (cabeça à esquerda)
   const BENCH = { hip: [170, 132], t: 180, th: -8, sh: -95, f: 0, ...A.up };
   const incl = (ang, extra = {}) => ({ hip: [170, 136], t: 180 - ang, th: -8, sh: -95, f: 0, ...A.up, ...extra });
@@ -118,7 +118,7 @@
       set: ["Joelho alinhado ao eixo da máquina", "Rolo logo acima do calcanhar, por trás", "Apoio firme sobre as coxas, logo acima dos joelhos", "Tronco levemente inclinado à frente"] },
     "Flexão nórdica assistida": { pose: { ...KNEEL, ua: -70, fa: 10 }, eq: (j) => E.roller([j.an[0] + 2, j.an[1] - 9]),
       set: ["Joelhos sobre algo macio", "Calcanhares presos (parceiro, sofá ou faixa)", "Mãos prontas para amortecer a queda à frente"] },
-    "Mesa flexora": { pose: { hip: [162, 126], t: 182, th: 0, sh: 0, f: -90, ua: -110, fa: 0 }, eq: (j) => E.bench(80, 206, j.hip[1] + 5) + E.roller([j.an[0] - 4, j.an[1] - 9]),
+    "Mesa flexora": { pose: { prone: 1, hip: [162, 126], t: 182, th: 0, sh: 0, f: -90, ua: -110, fa: 0 }, eq: (j) => E.bench(80, 206, j.hip[1] + 5) + E.roller([j.an[0] - 4, j.an[1] - 9]),
       set: ["Joelho logo depois da borda do banco, alinhado ao eixo", "Rolo logo acima do calcanhar", "Quadril colado no banco"] },
     "Stiff unilateral com halter": { pose: { hip: [150, 98], t: 25, hd: 18, th: -88, sh: -92, f: 0, th2: 190, sh2: 188, f2: -90, ...A.side }, at: "db",
       set: ["Halter na mão oposta à perna de apoio", "Joelho de apoio levemente flexionado", "Mão livre na parede, se precisar de equilíbrio"] },
@@ -195,7 +195,7 @@
 
     "Desenvolvimento com halteres": { pose: { ...SEAT, t: 95, ...A.press }, at: "db", eq: (j) => seatBench(true)(j) + E.arc([j.hip[0] - 6, j.hip[1] + 4], 95, 180, "80-90°", 26),
       set: ["Banco a 80-90° (quase reto), costas apoiadas", "Halteres começam na altura das orelhas"] },
-    "Flexão pike": { pose: { hip: [176, 92], t: 238, th: -66, sh: -66, f: -40, ua: -92, fa: -92 },
+    "Flexão pike": { pose: { prone: 1, hip: [176, 92], t: 238, th: -66, sh: -66, f: -40, ua: -92, fa: -92 },
       set: ["Quadril alto (V invertido), mãos na largura dos ombros", "Pés mais perto das mãos = mais difícil"] },
     "Elevação lateral com halteres": { pose: { ...STAND, t: 86, ua: -80, fa: -80 }, at: "db",
       set: ["Em pé, tronco levemente inclinado à frente", "Halteres ao lado do corpo, cotovelos levemente dobrados"] },
@@ -209,7 +209,7 @@
       set: ["Polia na altura do rosto ou um pouco acima", "Corda com pegada neutra; 1-2 passos para trás"] },
     "Crucifixo invertido com halteres": { pose: HINGE(20, { ua: -95, fa: -80 }), at: "db",
       set: ["Tronco quase paralelo ao chão (ou peito apoiado num banco a 30°)", "Cotovelos levemente flexionados"] },
-    "Y-raise deitado": { pose: { hip: [170, 132], t: 145, hd: 150, th: -10, sh: -100, f: 0, ua: -100, fa: -95 }, eq: inclBench(35),
+    "Y-raise deitado": { pose: { prone: 1, hip: [170, 132], t: 145, hd: 150, th: -10, sh: -100, f: 0, ua: -100, fa: -95 }, eq: inclBench(35),
       set: ["Banco a 30-45°, de bruços, peito apoiado", "Braços pendurados, polegares para cima"] },
 
     "Rosca direta com barra": { pose: { ...STAND, ...A.curl }, at: "bar",
@@ -242,7 +242,7 @@
       set: ["Polia alta, ajoelhado de frente para ela", "Corda junto à cabeça, quadril parado"] },
     "Abdominal com carga": { pose: { hip: [160, 178], t: 160, hd: 150, th: 50, sh: -62, f: 0, ua: -40, fa: 30 }, eq: (j) => E.db([j.ha[0] + 2, j.ha[1] - 6]),
       set: ["Deitado, joelhos dobrados, pés no chão", "Anilha ou halter sobre o peito"] },
-    "Prancha / abdominal": { pose: { hip: [172, 158], t: 172, th: -8, sh: -8, f: -75, ua: -92, fa: 180 }, noHand: false,
+    "Prancha / abdominal": { pose: { prone: 1, hip: [172, 158], t: 172, th: -8, sh: -8, f: -75, ua: -92, fa: 180 }, noHand: false,
       set: ["Antebraços no chão, cotovelos sob os ombros", "Corpo reto, glúteo e abdômen contraídos"] },
     "Elevação de pernas na barra": { pose: { ...HANG, th: -10, sh: -30, f: 0 }, eq: (j) => E.bar(j.ha, 70),
       set: ["Pegada um pouco além dos ombros", "Ombros firmes, sem balanço"] },
@@ -262,24 +262,103 @@
       set: ["Elástico preso na barra, joelho (ou pé) apoiado na alça", "Elástico mais grosso = mais ajuda"] },
   };
 
-  function svg(name) {
+  // ---------------- manequim ----------------
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const add = (a, v, k = 1) => [a[0] + v[0] * k, a[1] + v[1] * k];
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const unit = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+  // "frente" de um segmento: gira 90° horário (na tela) o vetor distal→proximal
+  const frontOf = (prox, dist, prone) => { const u = unit(sub(prox, dist)); const f = [-u[1], u[0]]; return prone ? [-f[0], -f[1]] : f; };
+  const path = (ps, c) => `<path d="M${ps.map(pt).join(" L")}Z" class="${c}"/>`;
+  const circ = (p, r, c) => `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r}" class="${c}"/>`;
+
+  // membro afunilado (cápsula) + meia-cápsula destacada (frente ou trás)
+  function limb(a, b, wa, wb, cls, hl, front) {
+    const n = (() => { const u = unit(sub(b, a)); return [-u[1], u[0]]; })();
+    let o = path([add(a, n, wa), add(b, n, wb), add(b, n, -wb), add(a, n, -wa)], cls) + circ(a, wa, cls) + circ(b, wb, cls);
+    if (hl) {
+      const side = (n[0] * front[0] + n[1] * front[1]) >= 0 ? 1 : -1;
+      const ia = lerp(a, b, 0.12), ib = lerp(a, b, 0.88);
+      o += path([ia, ib, add(ib, n, side * (wb + (wa - wb) * 0.12) * 0.95), add(ia, n, side * (wa - (wa - wb) * 0.12) * 0.95)], hl);
+    }
+    return o;
+  }
+  // tronco: peito e glúteo com volume; regiões musculares destacáveis
+  function torso(hip, s, front, hlm, onlyRegs) {
+    const back = [-front[0], -front[1]];
+    const F = [[0, 9.5], [0.42, 8.5], [0.72, 12.5], [1, 9.5]];   // frente: quadril, cintura, peito, ombro
+    const B = [[0, 11.5], [0.3, 8.5], [0.62, 10.5], [1, 10]];      // trás: glúteo, lombar, dorsal, ombro
+    const fp = F.map(([t, w]) => add(lerp(hip, s, t), front, w));
+    const bp = B.map(([t, w]) => add(lerp(hip, s, t), back, w));
+    let o = onlyRegs ? "" : path([...fp, ...bp.reverse()], "fx-sk");
+    const reg = (t0, t1, side, cls) => {
+      const pts = side === "f" ? F : B, dir = side === "f" ? front : back;
+      const wAt = (t) => { for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [t0_, w0] = pts[i - 1], [t1_, w1] = pts[i]; return w0 + (w1 - w0) * (t - t0_) / (t1_ - t0_); } return pts[pts.length - 1][1]; };
+      const ts = [t0, (t0 + t1) / 2, t1];
+      const edge = ts.map((t) => add(lerp(hip, s, t), dir, wAt(t) * 0.92));
+      const mid = [t1, t0].map((t) => add(lerp(hip, s, t), dir, 1.5));
+      return path([...edge, ...mid], cls);
+    };
+    for (const [m, cls] of hlm) {
+      if (m === "Peito") o += reg(0.58, 0.95, "f", cls);
+      if (m === "Abdômen") o += reg(0.12, 0.56, "f", cls);
+      if (m === "Costas") o += reg(0.45, 0.95, "b", cls);
+      if (m === "Glúteos") o += reg(0.0, 0.3, "b", cls);
+    }
+    return o;
+  }
+  function foot(an, toe, cls) {
+    const d = unit(sub(toe, an)), n = [-d[1], d[0]];
+    const heel = add(an, d, -4), tip = add(toe, d, 1);
+    const sole = n[1] > 0 ? n : [-n[0], -n[1]];
+    return path([add(heel, sole, -1.5), add(heel, sole, 3.5), add(tip, sole, 2.5), add(tip, sole, -1)], cls) + circ(an, 3.6, cls);
+  }
+
+  function figure(o, j, muscle, sec) {
+    const hl = (names) => { // músculos -> classe de destaque
+      const out = [];
+      if (names.includes(muscle)) out.push("fx-hl");
+      else if (names.includes(sec)) out.push("fx-hl2");
+      return out[0] || null;
+    };
+    const tf = frontOf(j.s, j.hip, o.prone);
+    const legF = (k, h) => frontOf(k, h, o.prone);   // frente da perna (quadríceps)
+    const tm = [["Peito", hl(["Peito"])], ["Abdômen", hl(["Abdômen"])], ["Costas", hl(["Costas"])]].filter((x) => x[1]);
+    const gl = hl(["Glúteos"]);
+    const back = (f) => [-f[0], -f[1]];
+    let far = "";
+    if (j.kn2) far += `<g class="fx-far">${limb(j.hip, j.kn2, 7, 5, "fx-sk")}${limb(j.kn2, j.an2, 5, 3.4, "fx-sk")}${foot(j.an2, j.toe2, "fx-sk")}</g>`;
+    if (j.el2) far += `<g class="fx-far">${limb(j.s, j.el2, 4.6, 3.8, "fx-sk")}${limb(j.el2, j.ha2, 3.8, 2.8, "fx-sk")}${circ(j.ha2, 3.8, "fx-sk")}</g>`;
+    const thF = legF(j.hip, j.kn), shF = legF(j.kn, j.an);
+    const qh = hl(["Quadríceps"]), ph = hl(["Posteriores"]), ch = hl(["Panturrilhas"]);
+    const leg = limb(j.hip, j.kn, 8.5, 5.2, "fx-sk", qh || ph, qh ? frontOf(j.hip, j.kn, o.prone) : back(frontOf(j.hip, j.kn, o.prone))) +
+      limb(j.kn, j.an, 5.2, 3.4, "fx-sk", ch, back(frontOf(j.kn, j.an, o.prone))) + foot(j.an, j.toe, "fx-sk");
+    void thF; void shF;
+    const bh = hl(["Bíceps"]), trh = hl(["Tríceps"]);
+    const aF = frontOf(j.s, j.el, o.prone);
+    const arm = limb(j.s, j.el, 4.8, 3.9, "fx-sk", bh || trh, bh ? aF : back(aF)) + limb(j.el, j.ha, 3.9, 2.9, "fx-sk") + circ(j.ha, 4, "fx-sk");
+    const sh = hl(["Ombros"]);
+    const delt = sh ? circ(lerp(j.s, j.el, 0.12), 6.2, sh) : "";
+    const neck = limb(j.s, lerp(j.s, j.head, 0.55), 3.6, 3.4, "fx-sk");
+    const hd = unit(sub(j.head, j.s)), face = tf;
+    const fdir = unit([face[0] * 0.9 + hd[0] * 0.1, face[1] * 0.9 + hd[1] * 0.1]);
+    const nose = path([add(j.head, fdir, 12.5), add(add(j.head, fdir, 8), hd, 3.2), add(add(j.head, fdir, 8), hd, -3.2)], "fx-sk");
+    const head = nose + circ(j.head, 10, "fx-sk");
+    return far + torso(j.hip, j.s, tf, tm) + leg + (gl ? torso(j.hip, j.s, tf, [["Glúteos", gl]], true) : "") + neck + head + arm + delt;
+  }
+
+  function svg(name, muscle, sec) {
     const s = S[name]; if (!s) return "";
     const j = joints(s.pose);
-    const body = "fx-body";
-    let far = "";
-    if (j.kn2) far += poly([j.hip, j.kn2, j.an2, j.toe2], "fx-far");
-    if (j.el2) far += poly([j.s, j.el2, j.ha2], "fx-far");
     const eq = s.eq ? s.eq(j) : "";
     const at = s.at === "db" ? E.db(j.ha) : s.at === "bar" ? E.plate(j.ha) : "";
-    const fig = poly([j.toe, j.an, j.kn, j.hip, j.s], body) + line(j.s, j.head, body) +
-      `<circle cx="${r1(j.head[0])}" cy="${r1(j.head[1])}" r="9" class="fx-head"/>` + poly([j.s, j.el, j.ha], body);
-    const hand = `<circle cx="${r1(j.ha[0])}" cy="${r1(j.ha[1])}" r="10" class="fx-ring"/><circle cx="${r1(j.ha[0])}" cy="${r1(j.ha[1])}" r="4.5" class="fx-hand"/>`;
-    const foot = s.foot ? `<circle cx="${r1((j.an[0] + j.toe[0]) / 2)}" cy="${r1((j.an[1] + j.toe[1]) / 2)}" r="9" class="fx-ring foot"/>` : "";
+    const hand = `<circle cx="${r1(j.ha[0])}" cy="${r1(j.ha[1])}" r="11" class="fx-ring"/>`;
+    const ft = s.foot ? `<circle cx="${r1((j.an[0] + j.toe[0]) / 2)}" cy="${r1((j.an[1] + j.toe[1]) / 2)}" r="10" class="fx-ring foot"/>` : "";
     return `<svg class="fx" viewBox="0 0 320 200" role="img" aria-label="Posição inicial: ${name}">
       <line x1="0" y1="${GROUND + 4}" x2="320" y2="${GROUND + 4}" class="fx-ground"/>
-      ${far}${eq}${fig}${at}${hand}${foot}</svg>`;
+      ${eq}${figure(s.pose, j, muscle, sec)}${at}${hand}${ft}</svg>`;
   }
-  const info = (name) => (S[name] ? { svg: svg(name), set: S[name].set, foot: !!S[name].foot } : null);
+  const info = (name, muscle, sec) => (S[name] ? { svg: svg(name, muscle, sec), set: S[name].set, foot: !!S[name].foot } : null);
   const api = { info, svg, NAMES: Object.keys(S) };
   if (typeof module !== "undefined") module.exports = api;
   else root.SETUP = api;
