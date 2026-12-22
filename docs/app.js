@@ -117,6 +117,7 @@
   function openDemo(ex) {
     const m = MD.media(ex.name);
     const g = m && m.grip;
+    const su = window.SETUP && SETUP.info(ex.name);
     const sheet = document.getElementById("sheet");
     sheet.innerHTML = `<div class="sheet-card" role="dialog" aria-modal="true" aria-label="${esc(ex.name)}">
       <div class="grab"></div>
@@ -125,6 +126,9 @@
       ${demo(ex.name, "big")}
       <div class="phases"><span>Início</span><span>Fim</span></div>
       <div class="pills"><span>${ex.sets} séries</span><span>${ex.repMin}-${ex.repMax} reps</span><span>RIR ${ex.rir}</span><span>${mmss(ex.rest)} descanso</span></div>
+      ${su ? `<section class="sec"><h3>${ic("target")} Posição e ajustes</h3>${su.svg}
+        <div class="fx-legend"><span><i></i>mãos</span>${su.foot ? `<span><i class="f"></i>pés</span>` : ""}</div>
+        <ul class="setup-list">${su.set.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
       ${g ? `<section class="sec"><h3>${ic("hand")} Onde pegar</h3>${g.w ? gripSvg(g.w) : ""}<p>${esc(g.t)}</p>${g.r ? `<p class="ref">${esc(g.r)}</p>` : ""}</section>` : ""}
       ${m ? `<section class="sec"><h3>${ic("target")} Como fazer</h3><ol class="cues">${m.cues.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>
         <p class="small muted">Cadência: 1-2 s subindo, 2-3 s descendo com controle, amplitude completa.</p></section>` : ""}
@@ -381,7 +385,7 @@
           <span>${ic("flame")}RIR ${rirOf(ex)}</span>
           <button class="presc-rest" data-rest="${ex.rest}" aria-label="Iniciar descanso">${ic("timer")}${mmss(ex.rest)}</button>
         </div>
-        ${m?.grip ? `<button class="grip-line" data-demo="${esc(ex.id)}">${ic("hand")}<span><b>Pegada:</b> ${esc(firstSentence(m.grip.t))}</span><span class="more">Ver execução</span></button>` : ""}
+        ${m?.grip ? `<button class="grip-line" data-demo="${esc(ex.id)}">${ic("hand")}<span><b>Pegada:</b> ${esc(firstSentence(m.grip.t))}${window.SETUP?.info(ex.name) ? `<br><b>Ajuste:</b> ${esc(SETUP.info(ex.name).set[0])}` : ""}</span><span class="more">Ver posição</span></button>` : ""}
         ${ex.load == null && !last ? `<div class="hint">Carga ainda não definida. <button class="link" data-calc="${esc(ex.id)}">Calcular carga</button></div>` : ""}
         <div class="load-row">
           <span class="lbl">Carga</span>

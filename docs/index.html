@@ -189,6 +189,33 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .pills span { font-size: 13px; font-weight: 650; background: var(--chip); border-radius: 999px; padding: 5px 10px; }
 .sec { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .sec p { font-size: 15px; }
+.fx { width: 100%; max-width: 380px; display: block; margin: 6px auto 2px; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; }
+.fx-ground { stroke: var(--line); stroke-width: 2; }
+.fx-body, .fx-far { fill: none; stroke: var(--text); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.fx-far { opacity: .32; }
+.fx-head { fill: var(--text); }
+.fx-eq { stroke: var(--muted); stroke-width: 3; stroke-linecap: round; opacity: .7; }
+.fx-eqf { fill: var(--chip); stroke: var(--muted); stroke-width: 1.5; stroke-opacity: .6; }
+.fx-pad { stroke: var(--muted); stroke-opacity: .45; stroke-width: 9; stroke-linecap: round; }
+.fx-plate { fill: var(--chip); stroke: var(--muted); stroke-width: 2.5; }
+.fx-dot, .fx-barx { fill: var(--muted); }
+.fx-roll { fill: var(--chip); stroke: var(--muted); stroke-width: 1.5; }
+.fx-cable { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.fx-band, .fx-bandf { fill: none; stroke: var(--up); stroke-width: 2.5; }
+.fx-arc { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.fx-ang { fill: var(--accent); font: 700 11px -apple-system, system-ui, sans-serif; text-anchor: middle; }
+.fx-lbl { fill: var(--muted); font: 600 10.5px -apple-system, system-ui, sans-serif; }
+.fx-hand, .fx-axis { fill: var(--accent); }
+.fx-ring { fill: none; stroke: var(--accent); stroke-width: 2; animation: fxpulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.fx-ring.foot { stroke: var(--up); }
+@keyframes fxpulse { 50% { transform: scale(1.25); opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .fx-ring { animation: none; } }
+.fx-legend { display: flex; gap: 14px; justify-content: center; font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+.fx-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; background: var(--accent); }
+.fx-legend i.f { background: var(--up); }
+.setup-list { margin: 6px 0 0; padding-left: 0; list-style: none; }
+.setup-list li { position: relative; padding: 5px 0 5px 22px; font-size: 14.5px; }
+.setup-list li::before { content: ""; position: absolute; left: 4px; top: 12px; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); transform: rotate(45deg); }
 .grip-svg { width: 100%; max-width: 360px; display: block; margin: 8px auto 4px; }
 .g-body { fill: none; stroke: var(--muted); stroke-width: 2.5; opacity: .55; }
 .g-guide { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .6; }
@@ -370,6 +397,7 @@ nav.tabs button.on { color: var(--accent); }
 <div id="sheet" class="sheet"></div>
 <script src="logic.js"></script>
 <script src="media.js"></script>
+<script src="setup.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
