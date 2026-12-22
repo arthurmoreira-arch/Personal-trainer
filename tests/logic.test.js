@@ -55,3 +55,48 @@ test("feedback aponta treinos faltando e estagnação", () => {
   assert.ok(fb.bad.some((b) => b.includes("Fez 1 de 3")));
   assert.ok(fb.bad.some((b) => b.includes("Estagnado") && b.includes(ex.name)));
 });
+
+// ---------------- técnicas avançadas ----------------
+const plan = (o) => PT.generatePlan({ goal: "hipertrofia", experience: "intermediario", days: 4, equipment: "gym", minutes: 75, ...o });
+const techs = (p) => p.days.flatMap((d) => d.exercises).filter((e) => e.technique);
+
+test("iniciante não recebe drop-set/rest-pause", () => {
+  assert.strictEqual(techs(plan({ experience: "iniciante" })).length, 0);
+});
+test("intermediário em hipertrofia: 1 drop-set por treino, só em isolador", () => {
+  const p = plan({});
+  for (const d of p.days) {
+    const t = d.exercises.filter((e) => e.technique);
+    assert.ok(t.length <= 1);
+    t.forEach((e) => { assert.strictEqual(e.type, "isolation"); assert.strictEqual(e.technique, "dropset"); });
+  }
+});
+test("treino curto: rest-pause e supersets só entre antagonistas, nunca em compostos de perna", () => {
+  const p = plan({ minutes: 45 });
+  const all = p.days.flatMap((d) => d.exercises);
+  assert.ok(all.some((e) => e.technique === "restpause"));
+  for (const d of p.days) d.exercises.forEach((e, i) => {
+    if (e.superset && e.superset.endsWith("1")) {
+      const b = d.exercises[i + 1];
+      assert.strictEqual(b.superset, e.superset[0] + "2");
+      assert.ok(!e.lower && !b.lower);
+    }
+  });
+});
+test("força: pirâmide no primeiro composto e progressão pelo top set", () => {
+  const p = plan({ goal: "forca" });
+  const main = p.days[0].exercises[0];
+  assert.strictEqual(main.technique, "piramide");
+  // top set no topo da faixa; back-offs não contam
+  const d = PT.progression(main, 100, [5, 7, 7], 2, null);
+  assert.strictEqual(d.action, "aumentar");
+  assert.strictEqual(PT.techLoads(main, 100).backoff, 90);
+});
+test("isolador estagnado ganha drop-set e perde quando volta a progredir", () => {
+  const ex = { type: "isolation", pattern: "biceps", technique: null };
+  const h = [1, 2, 3].map(() => ({ load: 12, reps: [10, 10], rir: 1, decision: "manter" }));
+  assert.ok(PT.adaptTechnique(ex, h, "manter"));
+  assert.strictEqual(ex.technique, "dropset");
+  assert.ok(PT.adaptTechnique(ex, h, "aumentar"));
+  assert.strictEqual(ex.technique, null);
+});
