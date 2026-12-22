@@ -141,3 +141,61 @@ test("carga movida na flexão = 64% do peso (Ebben 2011)", () => {
   assert.strictEqual(PT.bodyweightLoad("Flexão de braço", 80), 51);
   assert.strictEqual(PT.bodyweightLoad("Supino reto com barra", 80), null);
 });
+
+// ---------------- troca, aquecimento, ciclos, edição ----------------
+const p4 = () => PT.generatePlan({ goal: "hipertrofia", experience: "intermediario", days: 4, minutes: 60, equipment: "gym", sex: "m", heightCm: 175, weightKg: 75 });
+
+test("alternativas: mesmo músculo, sem repetir o que já está no dia", () => {
+  const p = p4(), day = p.days[0], ex = day.exercises[0];
+  const alts = PT.alternatives(p, ex.id);
+  assert.ok(alts.length >= 3);
+  assert.ok(alts.every((a) => PT.PATTERNS[a.pattern].muscle === ex.muscle));
+  assert.ok(alts.every((a) => !day.exercises.some((e) => e.name === a.name)));
+  const home = PT.generatePlan({ goal: "hipertrofia", experience: "iniciante", days: 3, minutes: 60, equipment: "bw" });
+  assert.ok(PT.alternatives(home, home.days[0].exercises[1].id).every((a) => a.equip === "bw"));
+});
+test("trocar exercício e voltar ao original mantém o mesmo id (histórico)", () => {
+  const p = p4(), ex = p.days[0].exercises[0], orig = { id: ex.id, pattern: ex.pattern, name: ex.name };
+  const nx = PT.swapExercise(p, ex.id, "mpush", "Supino máquina", []);
+  assert.strictEqual(p.days[0].exercises[0].name, "Supino máquina");
+  assert.notStrictEqual(nx.id, orig.id);
+  const back = PT.swapExercise(p, nx.id, orig.pattern, orig.name, []);
+  assert.strictEqual(back.id, orig.id);
+});
+test("trocar composto por isolado ajusta faixa de reps e remove pirâmide", () => {
+  const p = PT.generatePlan({ goal: "forca", experience: "avancado", days: 4, minutes: 75, equipment: "gym" });
+  const ex = p.days[0].exercises[0];
+  assert.strictEqual(ex.technique, "piramide");
+  const nx = PT.swapExercise(p, ex.id, "pecdeck", "Voador (peck deck)", []);
+  assert.strictEqual(nx.type, "isolation"); assert.strictEqual(nx.technique, null); assert.ok(nx.repMin >= 10);
+});
+test("aquecimento: rampa abaixo da carga de trabalho, só em compostos", () => {
+  const p = p4(), ex = p.days[0].exercises[0];
+  const w = PT.warmupSets(ex, 80);
+  assert.ok(w.length >= 2 && w.every((x) => x.load < 80));
+  assert.ok(w[0].load < w[1].load && w[0].reps > w[1].reps);
+  assert.deepStrictEqual(PT.warmupSets(ex, 10), []);
+  assert.deepStrictEqual(PT.warmupSets({ ...ex, type: "isolation" }, 80), []);
+});
+test("mesociclo: RIR cai ao longo do bloco e a última semana é deload", () => {
+  const p = p4(); p.meso = { start: "2026-01-05" };
+  const acc = PT.MESO_WEEKS.intermediario;
+  const ex = { type: "compound", rir: 2 };
+  const w1 = PT.mesoInfo(p, "2026-01-06"), wPeak = PT.mesoInfo(p, PT.addDays("2026-01-05", (acc - 1) * 7)), wDl = PT.mesoInfo(p, PT.addDays("2026-01-05", acc * 7));
+  assert.strictEqual(w1.week, 1); assert.strictEqual(PT.targetRir(ex, w1), 3);
+  assert.strictEqual(PT.targetRir(ex, wPeak), 1);
+  assert.ok(wDl.deload && !w1.deload);
+  const next = PT.mesoInfo(p, PT.addDays("2026-01-05", (acc + 1) * 7));
+  assert.strictEqual(next.cycle, 2); assert.strictEqual(next.week, 1);
+});
+test("editar treino recalcula a carga; apagar volta à carga anterior", () => {
+  const p = p4(), ex = p.days[0].exercises[0];
+  const logs = [{ date: "2026-12-01", entries: [{ exId: ex.id, name: ex.name, load: 60, reps: [10, 10, 10], rir: 2 }] }];
+  PT.recomputeExercise(p, logs, ex.id);
+  assert.ok(ex.load > 60);  // bateu o topo: sobe
+  logs[0].entries[0].reps = [7, 7, 6];  // corrigido: não bateu
+  PT.recomputeExercise(p, logs, ex.id);
+  assert.strictEqual(ex.load, 60);
+  PT.recomputeExercise(p, [], ex.id, 60);
+  assert.strictEqual(ex.load, 60);
+});

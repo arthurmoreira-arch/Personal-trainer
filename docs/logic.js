@@ -289,7 +289,7 @@
     });
 
     // 2) Fecha o volume semanal: séries extras no músculo mais atrasado, onde houver tempo
-    const out = { createdAt: today(), profile: { ...profile, days }, days: plan, method: LOAD_METHOD, libVersion: 2 };
+    const out = { createdAt: today(), profile: { ...profile, days }, days: plan, method: LOAD_METHOD, libVersion: 2, meso: { start: today() } };
     for (let guard = 0; guard < 200; guard++) {
       const vol = weeklyVolume(out);
       const behind = Object.keys(vol).filter((m) => vol[m] < targetFor(m, exp)).sort((a, b) => vol[a] / targetFor(a, exp) - vol[b] / targetFor(b, exp));
@@ -492,6 +492,112 @@
   }
 
   // ------------------------------------------------------------------ //
+  // 1) Troca de exercício (máquina ocupada, desconforto, preferência)
+  // ------------------------------------------------------------------ //
+  const EQUIP_KEYS = { gym: ["gym", "db", "bw"], db: ["db", "bw"], bw: ["bw"] };
+  function findEx(plan, exId) {
+    for (const d of plan.days) { const i = d.exercises.findIndex((e) => e.id === exId); if (i >= 0) return { day: d, i, ex: d.exercises[i] }; }
+    return null;
+  }
+  // Alternativas para o mesmo músculo, com o equipamento disponível, sem repetir o que já está no dia
+  function alternatives(plan, exId) {
+    const f = findEx(plan, exId); if (!f) return [];
+    const keys = EQUIP_KEYS[plan.profile.equipment] || EQUIP_KEYS.gym;
+    const used = new Set(f.day.exercises.map((e) => e.name));
+    const out = [], seen = new Set();
+    for (const [p, pat] of Object.entries(PATTERNS)) {
+      if (pat.muscle !== f.ex.muscle) continue;
+      for (const k of keys) {
+        const n = pat[k];
+        if (!n || seen.has(n) || used.has(n)) continue;
+        seen.add(n); out.push({ pattern: p, name: n, type: pat.type, equip: pat.bw === n ? "bw" : pat.db === n ? "db" : "gym" });
+      }
+    }
+    return out.sort((a, b) => (a.type === f.ex.type ? 0 : 1) - (b.type === f.ex.type ? 0 : 1));
+  }
+  function swapExercise(plan, exId, pattern, name, logs) {
+    const f = findEx(plan, exId); if (!f) return null;
+    const { day, i, ex } = f, pat = PATTERNS[pattern];
+    const prof = plan.profile, equip = prof.equipment || "gym";
+    const s = scheme(prof.goal || "hipertrofia", pat.type, i === 0 && pat.type === "compound");
+    const def = pat[equip] || pat.gym;
+    // id volta a ser o original se você retornar ao exercício padrão (mantém o histórico)
+    const id = day.name + ":" + pattern + (name === def ? "" : ":" + name);
+    let load = null;
+    for (const l of logs || []) for (const e of l.entries) if (e.name === name) load = e.next ?? e.load;
+    if (load == null) for (const d of plan.days) for (const e of d.exercises) if (e.name === name && e.load != null) load = e.load;
+    let technique = ex.technique, techReason = ex.techReason;
+    if ((technique === "piramide" && pat.type !== "compound") || ((technique === "dropset" || technique === "restpause") && pat.type === "compound" && pat.lower)) {
+      technique = null; techReason = null;
+    }
+    const rest = ex.superset && ex.superset.endsWith("1") ? 30
+      : prof.sex === "f" && pat.type === "isolation" ? Math.max(60, s.rest - 15) : s.rest;
+    const nx = { ...ex, id, pattern, name, muscle: pat.muscle, sec: pat.sec || null, type: pat.type, lower: pat.lower,
+                 sets: pat.type === ex.type ? ex.sets : Math.min(ex.sets, MAX_SETS[pat.type]),
+                 repMin: s.repMin, repMax: s.repMax, rir: s.rir, rest, load, technique, techReason,
+                 step: equip === "bw" ? 0 : 1 };
+    day.exercises[i] = nx;
+    return nx;
+  }
+
+  // ------------------------------------------------------------------ //
+  // 2) Séries de aquecimento (rampa progressiva antes das séries válidas)
+  // Aquecimento específico melhora o desempenho nas séries de trabalho
+  // (Fradkin et al., 2010; Ribeiro et al., 2014). Poucas reps para não gerar fadiga.
+  // ------------------------------------------------------------------ //
+  function warmupSets(ex, load) {
+    if (ex.type !== "compound" || !(load >= 20)) return [];
+    const step = ex.lower || /barra/i.test(ex.name) ? 2.5 : 2;  // anilhas de 1,25 kg por lado / halteres de 2 em 2
+    const ramp = ex.repMax <= 5 ? [[0.5, 8], [0.7, 4], [0.85, 2]] : [[0.5, 8], [0.75, 3]];
+    const out = [];
+    for (const [pct, reps] of ramp) {
+      const w = roundTo(load * pct, step);
+      if (w > 0 && w < load && !out.some((x) => x.load === w)) out.push({ load: w, reps });
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ //
+  // 4) Mesociclos: semanas de acumulação com esforço crescente + deload automático
+  // RIR cai ao longo do bloco (Zourdos et al., 2016; Helms et al., 2016) e a
+  // semana leve vem sozinha a cada 4-8 semanas (Bell et al., 2023)
+  // ------------------------------------------------------------------ //
+  const MESO_WEEKS = { iniciante: 6, intermediario: 5, avancado: 4 }; // + 1 semana de deload
+  function mesoInfo(plan, now) {
+    if (!plan) return null;
+    now = now || today();
+    const acc = MESO_WEEKS[plan.profile.experience] || 5, total = acc + 1;
+    const start = (plan.meso && plan.meso.start) || plan.createdAt;
+    const w = Math.max(0, Math.floor(daysBetween(start, now) / 7));
+    const cycle = Math.floor(w / total) + 1, week = (w % total) + 1;
+    const deload = week === total;
+    const rirAdj = deload ? 2 : week === 1 ? 1 : week === acc ? -1 : 0;
+    const deloadStart = addDays(start, ((cycle - 1) * total + acc) * 7);
+    const lastDeload = deload ? deloadStart : cycle > 1 ? addDays(start, ((cycle - 2) * total + acc) * 7) : null;
+    return { cycle, week, total, acc, deload, rirAdj, deloadStart, lastDeload,
+             phase: deload ? "Deload" : week === 1 ? "Adaptação" : week === acc ? "Pico" : "Acumulação" };
+  }
+  function targetRir(ex, info) {
+    if (!info) return ex.rir;
+    const min = ex.type === "compound" ? 1 : 0;
+    return Math.max(min, Math.min(4, ex.rir + info.rirAdj));
+  }
+
+  // ------------------------------------------------------------------ //
+  // 3) Depois de editar/apagar um treino: refaz a decisão do último registro
+  // ------------------------------------------------------------------ //
+  function recomputeExercise(plan, logs, exId, fallbackLoad) {
+    const f = findEx(plan, exId); if (!f) return;
+    const h = [];
+    for (const l of logs) for (const e of l.entries) if (e.exId === exId) h.push(e);
+    if (!h.length) { if (fallbackLoad !== undefined) f.ex.load = fallbackLoad; return; }
+    const last = h[h.length - 1], prev = h.length > 1 ? h[h.length - 2] : null;
+    const dec = progression(f.ex, last.load, last.reps, last.rir, prev);
+    Object.assign(last, { decision: dec.action, next: dec.next, msg: dec.msg });
+    f.ex.load = dec.next;
+  }
+
+  // ------------------------------------------------------------------ //
   // Feedback semanal (regras, sem IA)
   // ------------------------------------------------------------------ //
   function exerciseHistory(logs, exId) {
@@ -527,14 +633,16 @@
     }
     const reduced = week.flatMap((s) => s.entries.filter((e) => e.decision === "reduzir")).length;
 
-    const lastDeload = deloads.length ? deloads[deloads.length - 1] : plan.createdAt;
+    const mi = plan.meso ? mesoInfo(plan, now) : null;
+    let lastDeload = deloads.length ? deloads[deloads.length - 1] : plan.createdAt;
+    if (mi && mi.lastDeload && mi.lastDeload > lastDeload) lastDeload = mi.lastDeload;
     const weeksSince = Math.floor(daysBetween(lastDeload, now) / 7);
 
     if (stalled.length) bad.push(`Estagnado há 3 sessões: ${stalled.join(", ")}.`);
     if (reduced >= 2) bad.push(`${reduced} exercícios precisaram reduzir carga — sinal de fadiga acumulada.`);
 
     if ((stalled.length >= 2 || reduced >= 2) && weeksSince >= 4) {
-      todo.push("Faça uma semana de deload: mesmas cargas, metade das séries (Bell et al., 2023). Ative em Programa → Deload.");
+      todo.push("Faça uma semana de deload: mesmas cargas, metade das séries (Bell et al., 2023). Antecipe em Programa → Ciclo de treino.");
     } else if (weeksSince >= 7) {
       todo.push(`São ${weeksSince} semanas sem deload. Programe uma semana leve em breve.`);
     }
@@ -564,7 +672,7 @@
     return Number.isInteger(x) ? String(x) : x.toFixed(1).replace(".", ",");
   }
 
-  const PT = { dayMinutes, TARGET, targetFor, bodyMetrics, planRationale, bodyweightLoad, BW_FRACTION, REGRESSION, PATTERNS, TEMPLATES, TECHNIQUES, assignTechniques, adaptTechnique, techLoads, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
+  const PT = { alternatives, swapExercise, warmupSets, mesoInfo, targetRir, recomputeExercise, MESO_WEEKS, dayMinutes, TARGET, targetFor, bodyMetrics, planRationale, bodyweightLoad, BW_FRACTION, REGRESSION, PATTERNS, TEMPLATES, TECHNIQUES, assignTechniques, adaptTechnique, techLoads, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
                exerciseHistory, weeklyFeedback, today, addDays, daysBetween, fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = PT;
   else root.PT = PT;
