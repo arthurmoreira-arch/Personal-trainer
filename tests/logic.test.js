@@ -238,3 +238,35 @@ test("editar treino recalcula a carga; apagar volta à carga anterior", () => {
   PT.recomputeExercise(p, [], ex.id, 60);
   assert.strictEqual(ex.load, 60);
 });
+
+// ---------------- sem limite de tempo, recordes, duração ----------------
+test("sem limite: todos os músculos grandes atingem a meta e sem supersets", () => {
+  for (const [experience, days] of [["intermediario", 3], ["intermediario", 4], ["avancado", 5], ["iniciante", 3]]) {
+    const p = PT.generatePlan({ goal: "hipertrofia", experience, days, equipment: "gym", minutes: 0 });
+    const v = PT.weeklyVolume(p);
+    for (const m of ["Peito", "Costas", "Quadríceps", "Posteriores", "Ombros", "Bíceps", "Tríceps", "Glúteos"]) assert.ok(v[m] >= Math.min(PT.TARGET[experience], 12) - 0.01, `${experience} ${days}d ${m}=${v[m]}`);
+    for (const m of Object.keys(v)) assert.ok(v[m] <= 22, `${m}=${v[m]} não deve exagerar`);
+    assert.ok(p.days.every((d) => d.exercises.every((e) => !e.superset)));
+  }
+});
+test("recordes: detecta maior carga e maior 1RM estimado, ignora a 1ª vez", () => {
+  const logs = [{ date: "2026-12-01", entries: [{ name: "Supino", load: 60, reps: [10, 10, 9], rir: 2 }] }];
+  assert.deepStrictEqual(PT.newRecords({ name: "Remada", load: 50, reps: [10] }, logs), []);
+  const r1 = PT.newRecords({ name: "Supino", load: 62.5, reps: [8, 8, 8], rir: 2 }, logs).map((x) => x.k);
+  assert.deepStrictEqual(r1, ["load"]);
+  const r2 = PT.newRecords({ name: "Supino", load: 62.5, reps: [11, 10, 10], rir: 2 }, logs).map((x) => x.k);
+  assert.deepStrictEqual(r2, ["load", "e1rm"]);
+  const bw = [{ date: "2026-12-01", entries: [{ name: "Flexão", load: 0, reps: [15, 12] }] }];
+  assert.deepStrictEqual(PT.newRecords({ name: "Flexão", load: 0, reps: [17] }, bw).map((x) => x.k), ["reps"]);
+  assert.strictEqual(PT.personalRecords(logs).Supino.load.v, 60);
+});
+test("duração: sugestão só com tempo limitado e nunca corta o plano", () => {
+  const p = PT.generatePlan({ goal: "hipertrofia", experience: "intermediario", days: 4, equipment: "gym", minutes: 60 });
+  const before = JSON.stringify(p.days);
+  const logs = [0, 1, 2, 3].map((i) => ({ date: PT.addDays(PT.today(), -i), dayIndex: i, dayName: "x", durationMin: 85, entries: [] }));
+  const fb = PT.weeklyFeedback({ plan: p, logs });
+  assert.ok(fb.todo.some((t) => /Sem limite/.test(t)));
+  assert.strictEqual(JSON.stringify(p.days), before);
+  p.profile.minutes = 0;
+  assert.ok(!PT.weeklyFeedback({ plan: p, logs }).todo.some((t) => /Sem limite/.test(t)));
+});
