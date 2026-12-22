@@ -12,11 +12,44 @@
     try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
   }
   let S = Object.assign({ plan: null, logs: [], deloads: [], deloadUntil: null, draft: null }, load());
+  if (S.plan && !S.plan.techVersion) { PT.assignTechniques(S.plan); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert("Não consegui salvar no aparelho: " + e.message); }
   }
   let tab = S.plan ? "treino" : "ajustes";
   let lastResult = null;
+
+  const T = PT.TECHNIQUES;
+  function partnerOf(day, ex) {
+    if (!ex.superset) return null;
+    const other = ex.superset[0] + (ex.superset[1] === "1" ? "2" : "1");
+    return day.exercises.find((e) => e.superset === other) || null;
+  }
+  function techTags(day, ex) {
+    const tags = [];
+    if (ex.technique) tags.push(`<span class="tag tech">${T[ex.technique].icon} ${esc(T[ex.technique].name)}</span>`);
+    if (ex.superset) tags.push(`<span class="tag tech">🔁 Superset ${esc(ex.superset)}</span>`);
+    return tags.length ? `<div class="tags">${tags.join("")}</div>` : "";
+  }
+  function techLoadText(ex, l) {
+    if (l.drop) return ` <b>Drop: ~${fmt(l.drop)} kg.</b>`;
+    if (l.backoff) return ` <b>Back-off: ~${fmt(l.backoff)} kg × ${ex.repMin + 2}-${ex.repMax + 2}.</b>`;
+    return "";
+  }
+  function techHint(day, ex, load) {
+    const out = [];
+    if (ex.technique) {
+      const l = PT.techLoads(ex, Number(String(load ?? "").replace(",", ".")) || 0);
+      const extra = `<span data-tl="${esc(ex.id)}">${techLoadText(ex, l)}</span>`;
+      const why = ex.techReason === "estagnação" ? " <i>(adicionado porque o exercício estagnou)</i>" : "";
+      out.push(`<div class="hint">${T[ex.technique].icon} ${esc(T[ex.technique].how)}${extra}${why}</div>`);
+    }
+    const partner = partnerOf(day, ex);
+    if (partner && ex.superset.endsWith("1")) {
+      out.push(`<div class="hint">🔁 Alterne com <b>${esc(partner.name)}</b>: ~30 s entre os dois, ${mmss(partner.rest)} de descanso depois do par.</div>`);
+    }
+    return out.join("");
+  }
 
   const inDeload = () => S.deloadUntil && PT.today() <= S.deloadUntil;
   const deloadSets = (n) => Math.max(1, Math.ceil(n / 2));
@@ -55,15 +88,18 @@
       const e = draft.entries[ex.id] || {};
       const sets = inDeload() ? deloadSets(ex.sets) : ex.sets;
       const loadVal = e.load ?? (ex.load ?? "");
+      const useTech = !inDeload();
+      const pyr = useTech && ex.technique === "piramide";
       const setInputs = Array.from({ length: sets }, (_, i) =>
-        `<input inputmode="numeric" pattern="[0-9]*" placeholder="${ex.repMin}-${ex.repMax}" aria-label="Série ${i + 1} repetições"
+        `<input inputmode="numeric" pattern="[0-9]*" placeholder="${pyr && i > 0 ? ex.repMin + 2 + "-" + (ex.repMax + 2) : ex.repMin + "-" + ex.repMax}" aria-label="Série ${i + 1} repetições"
           data-ex="${esc(ex.id)}" data-set="${i}" value="${esc(e.reps?.[i] ?? "")}">`).join("");
       const rirOpts = ["", 0, 1, 2, 3, 4].map((v) =>
         `<option value="${v}" ${String(e.rir ?? "") === String(v) ? "selected" : ""}>${v === "" ? "—" : v === 4 ? "4+" : v}</option>`).join("");
       const last = PT.exerciseHistory(S.logs, ex.id).slice(-1)[0];
       return `<div class="card">
         <div class="ex-head"><div><h3>${esc(ex.name)}</h3>
-          <div class="meta">${sets} × ${ex.repMin}-${ex.repMax} · RIR ${ex.rir} · descanso ${mmss(ex.rest)}</div></div>
+          <div class="meta">${pyr ? `1 top set ${ex.repMin}-${ex.repMax} + ${sets - 1} back-off` : `${sets} × ${ex.repMin}-${ex.repMax}`} · RIR ${ex.rir} · descanso ${mmss(ex.rest)}</div>
+          ${useTech ? techTags(day, ex) : ""}</div>
           <button class="btn small ghost" data-rest="${ex.rest}" aria-label="Iniciar descanso">⏱ ${mmss(ex.rest)}</button></div>
         ${ex.load == null && !last ? `<div class="hint">Carga ainda não definida. <button class="link" data-calc="${esc(ex.id)}">Calcular carga</button></div>` : ""}
         ${last ? `<div class="meta">Última: ${last.load ? fmt(last.load) + " kg" : "peso corporal"} × ${last.reps.join(", ")}</div>` : ""}
@@ -71,14 +107,18 @@
           <div><label>Carga (kg)</label><input inputmode="decimal" data-load="${esc(ex.id)}" value="${esc(loadVal)}" placeholder="0 = corpo"></div>
           <div><label>Sobrou na última (RIR)</label><select data-rir="${esc(ex.id)}">${rirOpts}</select></div>
         </div>
-        <label>Repetições por série</label>
+        ${useTech ? techHint(day, ex, loadVal) : ""}
+        <label>${pyr ? "Repetições (1ª = top set)" : "Repetições por série"}</label>
         <div class="sets">${setInputs}</div>
+        ${useTech && (ex.technique === "dropset" || ex.technique === "restpause") ? `
+        <label>${ex.technique === "dropset" ? "Reps no drop" : "Reps extras no rest-pause"} <span class="muted">(opcional)</span></label>
+        <div class="sets"><input inputmode="numeric" pattern="[0-9]*" data-extra="${esc(ex.id)}" value="${esc(e.extra ?? "")}" placeholder="+reps"></div>` : ""}
       </div>`;
     }).join("");
 
     $app.innerHTML = `
       <h1>Treino</h1>
-      ${inDeload() ? `<div class="banner">Semana de deload até ${S.deloadUntil.split("-").reverse().join("/")}: metade das séries, mesmas cargas.</div>` : ""}
+      ${inDeload() ? `<div class="banner">Semana de deload até ${S.deloadUntil.split("-").reverse().join("/")}: metade das séries, mesmas cargas, sem técnicas avançadas.</div>` : ""}
       <div class="chips">${chips}</div>
       ${cards}
       <button class="btn" id="finish" style="margin-top:14px">Finalizar treino</button>
@@ -100,7 +140,14 @@
       if (inDeload()) dec = { action: "manter", next: loadKg, msg: "Deload: carga mantida, sem progressão nesta semana." };
       else dec = PT.progression(ex, loadKg, reps, rir, prev);
       ex.load = dec.next;
-      entries.push({ exId: ex.id, name: ex.name, load: loadKg, reps, rir, decision: dec.action, next: dec.next, msg: dec.msg });
+      const tech = inDeload() ? null : ex.technique;
+      const extra = Number(e.extra) > 0 ? Number(e.extra) : null;
+      const entry = { exId: ex.id, name: ex.name, load: loadKg, reps, rir, decision: dec.action, next: dec.next, msg: dec.msg, tech, extra };
+      if (!inDeload()) {
+        const note = PT.adaptTechnique(ex, [...PT.exerciseHistory(S.logs, ex.id), entry], dec.action);
+        if (note) entry.note = note;
+      }
+      entries.push(entry);
     }
     if (!entries.length) return alert("Preencha as repetições de pelo menos um exercício.");
     S.logs.push({ date: PT.today(), dayIndex: di, dayName: day.name, entries });
@@ -119,8 +166,9 @@
       <p class="muted">${esc(r.dayName)} · ${r.entries.length} exercícios${ups ? ` · <b class="up">${ups} para subir carga</b>` : ""}</p>
       ${r.entries.map((e) => `<div class="card result ${cls[e.decision]}">
         <div class="row between"><h3>${esc(e.name)}</h3><span class="${cls[e.decision]}">${icon[e.decision]}</span></div>
-        <div class="meta">${e.load ? fmt(e.load) + " kg" : "corpo"} × ${e.reps.join(", ")}${e.rir != null ? ` · RIR ${e.rir}` : ""}</div>
-        <div class="msg ${e.decision === "aumentar" ? "up" : ""}"><b>${esc(e.msg)}</b></div></div>`).join("")}
+        <div class="meta">${e.load ? fmt(e.load) + " kg" : "corpo"} × ${e.reps.join(", ")}${e.extra ? ` + ${e.extra} (${e.tech === "dropset" ? "drop" : "rest-pause"})` : ""}${e.rir != null ? ` · RIR ${e.rir}` : ""}</div>
+        <div class="msg ${e.decision === "aumentar" ? "up" : ""}"><b>${esc(e.msg)}</b></div>
+        ${e.note ? `<div class="hint">${esc(e.note)}</div>` : ""}</div>`).join("")}
       <button class="btn" id="done" style="margin-top:14px">Ok</button>`;
   }
 
@@ -136,8 +184,12 @@
       ${S.plan.days.map((d) => `<h2>${esc(d.name)}</h2><div class="card"><ul class="clean">
         ${d.exercises.map((ex) => `<li><div class="row between"><b>${esc(ex.name)}</b>
           <span>${ex.load == null ? `<button class="link" data-calc="${esc(ex.id)}">definir</button>` : ex.load ? fmt(ex.load) + " kg" : "corpo"}</span></div>
-          <div class="meta">${ex.sets} × ${ex.repMin}-${ex.repMax} · RIR ${ex.rir} · ${mmss(ex.rest)}</div></li>`).join("")}
+          <div class="meta">${ex.sets} × ${ex.repMin}-${ex.repMax} · RIR ${ex.rir} · ${mmss(ex.rest)}</div>
+          ${techTags(d, ex)}
+          <div class="row" style="margin-top:6px"><span class="muted small" style="flex:none">Técnica:</span>
+          <select class="mini" data-tech="${esc(ex.id)}">${techOptions(ex)}</select></div></li>`).join("")}
       </ul></div>`).join("")}
+      ${techExplainer()}
       <h2>Volume semanal por músculo</h2>
       <div class="card">${Object.entries(vol).map(([m, v]) => `<div style="margin:8px 0">
         <div class="row between small"><span>${esc(m)}</span><span class="muted">${v} séries</span></div>
@@ -146,6 +198,22 @@
       <h2>Deload</h2>
       <div class="card"><p class="small">Uma semana leve a cada 4-8 semanas, ou quando o desempenho cair, ajuda a recuperar e voltar a progredir (Bell et al., 2023).</p>
         ${inDeload() ? `<button class="btn ghost" id="deload-off">Encerrar deload</button>` : `<button class="btn ghost" id="deload-on">Iniciar semana de deload</button>`}</div>`;
+  }
+
+  function techOptions(ex) {
+    const opts = [["", "Normal"], ["dropset", "Drop-set"], ["restpause", "Rest-pause"]];
+    if (ex.type === "compound") opts.push(["piramide", "Pirâmide"]);
+    const cur = ex.technique || "";
+    return opts.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}${v && v === cur && ex.techReason !== "manual" ? " (auto)" : ""}</option>`).join("");
+  }
+  function techExplainer() {
+    const used = new Set();
+    for (const d of S.plan.days) for (const e of d.exercises) { if (e.technique) used.add(e.technique); if (e.superset) used.add("superset"); }
+    if (!used.size) return `<h2>Técnicas avançadas</h2><div class="card"><p class="small">Seu programa usa só séries normais — é o ideal para o seu perfil agora. ` +
+      `O app adiciona técnicas sozinho quando fizer sentido (ex.: drop-set num exercício que estagnar). Você também pode escolher manualmente em cada exercício.</p></div>`;
+    return `<h2>Técnicas avançadas</h2><div class="card">${[...used].map((k) =>
+      `<p><b>${T[k].icon} ${esc(T[k].name)}</b></p><p class="small">${esc(T[k].how)}</p><p class="small muted">${esc(T[k].why)}</p>`).join("<hr>")}
+      <p class="small muted" style="margin-top:10px">Com o mesmo volume, nenhuma técnica supera as séries normais; elas servem para ganhar tempo ou dar um estímulo extra (Krzysztofik et al., 2019).</p></div>`;
   }
 
   // ---- Progresso ----
@@ -209,6 +277,7 @@
         <li><b>Progressão:</b> dupla progressão; +2-10% ao bater o topo da faixa — ACSM (2009), MSSE; regra 2-por-2 (NSCA).</li>
         <li><b>Carga inicial:</b> 1RM estimado por Epley a partir de uma série de teste.</li>
         <li><b>Deload:</b> a cada 4-8 semanas ou queda de desempenho — Bell et al. (2023), Sports Med Open.</li>
+        <li><b>Técnicas avançadas:</b> revisão sistemática — Krzysztofik et al. (2019), IJERPH. Drop-set: Sødal et al. (2023), Sports Med Open; Fink et al. (2018), J Physiol Anthropol. Rest-pause: Prestes et al. (2019), JSCR. Pirâmide: Angleri et al. (2017), Eur J Appl Physiol. Superset antagonista: Robbins et al. (2010), JSCR; Weakley et al. (2017).</li>
         <li><b>Recuperação:</b> dormir &lt;6 h prejudica força e recuperação — Dattilo et al. (2011); Nedeltcheva et al. (2010).</li>
       </ul></details></div>
       ${S.plan ? `<button class="link" id="wipe" style="color:var(--down);margin-top:12px">Apagar todos os dados</button>` : ""}`;
@@ -319,14 +388,27 @@
   // salva o rascunho enquanto digita (não perde se fechar o app)
   $app.addEventListener("input", (ev) => {
     const el = ev.target; if (!S.draft) return;
-    const id = el.dataset.ex || el.dataset.load || el.dataset.rir; if (!id) return;
+    const id = el.dataset.ex || el.dataset.load || el.dataset.rir || el.dataset.extra; if (!id) return;
     const e = (S.draft.entries[id] = S.draft.entries[id] || { reps: [] });
     if (el.dataset.set != null) e.reps[Number(el.dataset.set)] = el.value === "" ? null : Number(el.value);
-    else if (el.dataset.load != null) e.load = el.value;
+    else if (el.dataset.load != null) {
+      e.load = el.value;
+      const span = $app.querySelector(`[data-tl="${CSS.escape(id)}"]`);
+      const ex = S.plan.days[S.draft.dayIndex].exercises.find((x) => x.id === id);
+      if (span && ex) span.innerHTML = techLoadText(ex, PT.techLoads(ex, Number(String(el.value).replace(",", ".")) || 0));
+    }
     else if (el.dataset.rir != null) e.rir = el.value;
+    else if (el.dataset.extra != null) e.extra = el.value;
     save();
   });
   $app.addEventListener("change", (ev) => {
+    if (ev.target.dataset.tech != null) {
+      const id = ev.target.dataset.tech;
+      for (const d of S.plan.days) for (const ex of d.exercises) if (ex.id === id) {
+        ex.technique = ev.target.value || null; ex.techReason = "manual";
+      }
+      save(); return render();
+    }
     if (ev.target.id === "import") importData(ev.target.files[0]);
   });
 

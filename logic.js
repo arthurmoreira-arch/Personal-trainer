@@ -147,7 +147,8 @@
         };
       }),
     }));
-    return { createdAt: today(), profile: { ...profile, days }, days: plan, method: LOAD_METHOD };
+    const out = { createdAt: today(), profile: { ...profile, days }, days: plan, method: LOAD_METHOD };
+    return assignTechniques(out);
   }
 
   // Séries semanais por grupo muscular (para comparar com 10-20)
@@ -155,6 +156,116 @@
     const vol = {};
     for (const d of plan.days) for (const e of d.exercises) vol[e.muscle] = (vol[e.muscle] || 0) + e.sets;
     return vol;
+  }
+
+  // ------------------------------------------------------------------ //
+  // Técnicas avançadas — usadas só quando trazem vantagem
+  // Com volume igual, nenhuma supera as séries tradicionais em hipertrofia;
+  // o ganho é de TEMPO (mesmo estímulo em menos minutos) ou um estímulo extra
+  // para quem já treina há mais tempo ou estagnou (Krzysztofik et al., 2019).
+  // ------------------------------------------------------------------ //
+  const TECHNIQUES = {
+    dropset: {
+      name: "Drop-set", icon: "🔻",
+      how: "Na ÚLTIMA série, ao chegar perto da falha, reduza ~25% da carga e continue até perto da falha de novo. 1 drop basta.",
+      why: "Hipertrofia igual às séries tradicionais em bem menos tempo; bom estímulo extra em isoladores (Sødal et al., 2023; Fink et al., 2018).",
+    },
+    restpause: {
+      name: "Rest-pause", icon: "⏸",
+      how: "Na ÚLTIMA série, ao chegar a 0-1 rep de sobra, descanse 15-20 s e faça mais reps; repita mais 1 vez.",
+      why: "Mesmo estímulo com menos tempo de treino; ganhos iguais ou maiores de espessura muscular e resistência (Prestes et al., 2019).",
+    },
+    piramide: {
+      name: "Pirâmide (top set + back-off)", icon: "🔺",
+      how: "Aqueça subindo a carga. Faça 1 série principal pesada (top set) com a carga indicada; nas demais, tire ~10% e faça mais reps.",
+      why: "Pirâmide crescente gera força e hipertrofia semelhantes ao tradicional e permite treinar pesado no exercício principal com menos fadiga (Angleri et al., 2017).",
+    },
+    superset: {
+      name: "Superset antagonista", icon: "🔁",
+      how: "Alterne os 2 exercícios do par (ex.: empurrar e puxar) com ~30 s entre eles; descanse o tempo indicado após o par.",
+      why: "Mantém o volume e a carga em ~40% menos tempo, pois um músculo descansa enquanto o oposto trabalha (Robbins et al., 2010; Weakley et al., 2017).",
+    },
+  };
+
+  const PUSH = ["hpush", "ipush", "fly", "vpush"], PULL = ["hpull", "hpull2", "vpull", "reardelt"];
+  const ANTAGONIST = (a, b) =>
+    (PUSH.includes(a) && PULL.includes(b)) || (PULL.includes(a) && PUSH.includes(b)) ||
+    (a === "biceps" && b === "triceps") || (a === "triceps" && b === "biceps") ||
+    (a === "legext" && b === "hamcurl") || (a === "hamcurl" && b === "legext");
+
+  /* Regras de quando usar cada técnica:
+   * - Superset antagonista: treino de até 50 min (economiza tempo sem perder volume).
+   * - Pirâmide top set + back-off: objetivo força, no 1º composto de cada dia.
+   * - Drop-set / rest-pause: só para intermediários/avançados em hipertrofia ou
+   *   emagrecimento, no último isolador do dia (1 por treino, para não acumular fadiga).
+   *   Rest-pause quando o tempo é curto; drop-set nos demais casos.
+   *   Iniciantes ainda progridem só com séries normais, então não recebem.
+   * - Durante o uso: isolador estagnado 3 sessões ganha drop-set (ver adaptTechnique).
+   * Nunca em compostos pesados de pernas/costas (segurança perto da falha).
+   */
+  function assignTechniques(plan) {
+    const p = plan.profile;
+    const short = Number(p.minutes) <= 50;
+    const trained = p.experience === "intermediario" || p.experience === "avancado";
+    for (const day of plan.days) {
+      const exs = day.exercises;
+      for (const e of exs) {
+        if (e.techReason === "manual") continue;
+        e.technique = null; e.techReason = null; e.superset = null;
+      }
+      if (p.goal === "forca") {
+        const main = exs.find((e) => e.type === "compound");
+        if (main && main.techReason !== "manual") { main.technique = "piramide"; main.techReason = "força"; }
+      }
+      if (trained && (p.goal === "hipertrofia" || p.goal === "emagrecimento")) {
+        const iso = [...exs].reverse().find((e) => e.type === "isolation" && e.pattern !== "core" && !e.technique);
+        if (iso) { iso.technique = short ? "restpause" : "dropset"; iso.techReason = short ? "tempo curto" : "estímulo extra"; }
+      }
+      if (short) {
+        let letter = 0;
+        for (let i = 0; i < exs.length; i++) {
+          if (exs[i].superset || exs[i].lower || exs[i].technique === "piramide") continue;
+          const j = exs.findIndex((e, k) => k > i && !e.superset && !e.lower && e.technique !== "piramide" &&
+                                            ANTAGONIST(exs[i].pattern, e.pattern));
+          if (j < 0) continue;
+          const tag = String.fromCharCode(65 + letter++);
+          const [b] = exs.splice(j, 1);
+          exs.splice(i + 1, 0, b);  // o par fica junto, na ordem
+          exs[i].superset = tag + "1"; b.superset = tag + "2";
+          const rest = Math.max(exs[i].rest, b.rest);
+          exs[i].rest = 30; b.rest = rest;
+        }
+      }
+    }
+    plan.techVersion = 1;
+    return plan;
+  }
+
+  /* Ajuste automático depois de cada treino:
+   * - isolador estagnado (3 sessões sem subir e sem melhorar o 1RM estimado) → drop-set
+   * - depois que voltar a progredir, a técnica adicionada por estagnação sai
+   * Retorna uma mensagem quando muda algo. */
+  function adaptTechnique(ex, history, decision) {
+    if (ex.techReason === "estagnação" && decision === "aumentar") {
+      ex.technique = null; ex.techReason = null;
+      return "Voltou a progredir: o drop-set saiu, siga com séries normais.";
+    }
+    if (ex.techReason === "manual" || ex.technique || ex.type !== "isolation" || ex.pattern === "core") return null;
+    const h = history.slice(-3);
+    if (h.length < 3 || h.some((x) => x.decision === "aumentar")) return null;
+    const best = (x) => Math.max(...x.reps.map((r) => e1rm(x.load || 1, r, x.rir)));
+    if (best(h[2]) > best(h[0])) return null;
+    ex.technique = "dropset"; ex.techReason = "estagnação";
+    return "Estagnado há 3 sessões: no próximo treino, faça um drop-set na última série para dar um estímulo novo.";
+  }
+
+  // Carga sugerida dentro da técnica
+  function techLoads(ex, load) {
+    if (!load) return {};
+    const step = ex.step || 1;
+    if (ex.technique === "dropset") return { drop: roundTo(load * 0.75, step) };
+    if (ex.technique === "piramide") return { backoff: roundTo(load * 0.9, step) };
+    return {};
   }
 
   // ------------------------------------------------------------------ //
@@ -182,6 +293,10 @@
    */
   function progression(ex, load, reps, rirLast, prev) {
     reps = reps.filter((r) => Number.isFinite(r) && r > 0);
+    if (ex.technique === "piramide") {  // progride pelo top set (1ª série)
+      reps = reps.slice(0, 1);
+      if (prev) prev = { ...prev, reps: prev.reps.slice(0, 1) };
+    }
     if (!reps.length) return { action: "manter", next: load, msg: "Sem séries registradas." };
     const allTop = reps.every((r) => r >= ex.repMax);
     const anyBelow = reps.some((r) => r < ex.repMin);
@@ -289,7 +404,7 @@
     return Number.isInteger(x) ? String(x) : x.toFixed(1).replace(".", ",");
   }
 
-  const PT = { PATTERNS, TEMPLATES, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
+  const PT = { PATTERNS, TEMPLATES, TECHNIQUES, assignTechniques, adaptTechnique, techLoads, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
                exerciseHistory, weeklyFeedback, today, addDays, daysBetween, fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = PT;
   else root.PT = PT;
