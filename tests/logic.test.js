@@ -100,3 +100,31 @@ test("isolador estagnado ganha drop-set e perde quando volta a progredir", () =>
   assert.ok(PT.adaptTechnique(ex, h, "aumentar"));
   assert.strictEqual(ex.technique, null);
 });
+
+// ---------------- perfil corporal ----------------
+test("IMC calculado e classificado", () => {
+  const m = PT.bodyMetrics({ heightCm: 175, weightKg: 70 });
+  assert.strictEqual(m.bmi, 22.9); assert.strictEqual(m.cls, "peso adequado");
+  assert.strictEqual(PT.bodyMetrics({ heightCm: 0, weightKg: 70 }), null);
+});
+test("IMC >= 30 troca exercícios com peso do corpo por versões apoiadas", () => {
+  const base = { goal: "hipertrofia", experience: "iniciante", days: 3, minutes: 60, equipment: "bw", sex: "m" };
+  const names = (p) => p.days.flatMap((d) => d.exercises.map((e) => e.name));
+  const leve = names(PT.generatePlan({ ...base, heightCm: 175, weightKg: 70 }));
+  const alto = names(PT.generatePlan({ ...base, heightCm: 175, weightKg: 100 }));
+  assert.ok(leve.includes("Flexão de braço") && !alto.includes("Flexão de braço"));
+  assert.ok(alto.includes("Flexão inclinada (mãos no banco)"));
+});
+test("mulheres: descanso 15 s menor só nos isolados; volume igual", () => {
+  const base = { goal: "hipertrofia", experience: "intermediario", days: 4, minutes: 75, equipment: "gym", heightCm: 170, weightKg: 65 };
+  const m = PT.generatePlan({ ...base, sex: "m" }), f = PT.generatePlan({ ...base, sex: "f" });
+  m.days.forEach((d, i) => d.exercises.forEach((e, j) => {
+    const g = f.days[i].exercises[j];
+    assert.strictEqual(g.sets, e.sets);
+    assert.strictEqual(g.rest, e.type === "isolation" ? Math.max(60, e.rest - 15) : e.rest);
+  }));
+});
+test("carga movida na flexão = 64% do peso (Ebben 2011)", () => {
+  assert.strictEqual(PT.bodyweightLoad("Flexão de braço", 80), 51);
+  assert.strictEqual(PT.bodyweightLoad("Supino reto com barra", 80), null);
+});

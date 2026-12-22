@@ -232,6 +232,103 @@
       "Registre as reps como segundos ÷ 5 (ex.: 40 s = 8) ou troque por abdominais."] },
   };
 
+  // Exercícios usados como versões mais acessíveis (IMC ≥ 30)
+  Object.assign(M, {
+    "Agachamento no banco": { img: "Chair_Squat", cues: [
+      "Fique de costas para um banco ou cadeira firme, pés na largura dos ombros.",
+      "Desça empurrando o quadril para trás até encostar levemente no banco.",
+      "Sem relaxar no banco, suba empurrando o chão. Fácil? Use um banco mais baixo ou segure um peso."] },
+    "Subida no banco (step-up)": { img: "Dumbbell_Step_Ups", cues: [
+      "Pé inteiro sobre um degrau ou banco baixo e firme (altura do joelho ou menos).",
+      "Suba empurrando com a perna de cima, sem dar impulso com a de baixo.",
+      "Desça controlando. Faça todas as reps de um lado e troque."] },
+    "Flexão inclinada (mãos no banco)": { img: "Incline_Push-Up", cues: [
+      "Mãos num banco, mesa ou bancada firme, corpo reto da cabeça ao calcanhar.",
+      "Desça o peito até a borda, cotovelos a ~45° do tronco.",
+      "Empurre de volta. Quanto mais baixo o apoio, mais difícil."] },
+    "Flexão inclinada aberta": { img: "Incline_Push-Up_Wide", cues: [
+      "Mãos bem afastadas num apoio firme, corpo reto.",
+      "Desça o peito até o apoio sentindo alongar o peitoral.",
+      "Empurre de volta sem deixar o quadril cair."] },
+    "Flexão inclinada fechada": { img: "Incline_Push-Up_Close-Grip", cues: [
+      "Mãos juntas num apoio firme, cotovelos rentes ao corpo.",
+      "Desça o peito até o apoio.",
+      "Empurre estendendo os cotovelos (foco no tríceps)."] },
+    "Desenvolvimento com elástico": { img: "Shoulder_Press_-_With_Bands", cues: [
+      "Pise no elástico e segure as pontas na altura dos ombros.",
+      "Empurre para cima até quase estender os cotovelos, abdômen firme.",
+      "Desça devagar resistindo ao elástico."] },
+    "Barra fixa com elástico": { img: "Band_Assisted_Pull-Up", cues: [
+      "Prenda o elástico na barra e apoie o joelho ou o pé nele.",
+      "Puxe levando o peito em direção à barra, cotovelos para baixo.",
+      "Desça até estender os braços. Use elásticos mais finos conforme evoluir."] },
+  });
+
+  /* Onde pegar: w = largura das mãos em múltiplos da largura dos ombros (para o desenho),
+   * t = instrução, r = referência quando há estudo específico. */
+  const G = {
+    "Agachamento livre": { w: 1.4, t: "Pronada, mãos pouco além dos ombros. Barra no trapézio (não no pescoço), punhos retos e cotovelos apontando para baixo." },
+    "Agachamento goblet": { t: "Segure a cabeça do halter com as duas mãos em concha, junto ao peito." },
+    "Agachamento búlgaro": { t: "Halteres pendurados ao lado do corpo, pegada neutra (palmas para dentro), ou mãos na cintura sem carga." },
+    "Agachamento no banco": { t: "Braços estendidos à frente para equilíbrio, ou halter junto ao peito." },
+    "Leg press 45°": { t: "Mãos nas alças laterais. Pés no meio da plataforma, na largura do quadril: pés mais altos = mais glúteo e posterior; mais baixos = mais quadríceps.", r: "Da Silva et al. (2008), JSCR" },
+    "Afundo com halteres": { t: "Halteres ao lado do corpo, pegada neutra (palmas para dentro)." },
+    "Afundo alternado": { t: "Mãos na cintura ou braços soltos acompanhando o movimento." },
+    "Subida no banco (step-up)": { t: "Halteres ao lado do corpo com pegada neutra, ou sem carga segurando em algo para equilíbrio." },
+    "Levantamento terra romeno": { w: 1.1, t: "Pronada (palmas para trás), mãos logo fora das coxas. Se a pegada cansar antes do posterior, use straps." },
+    "Stiff com halteres": { t: "Pegada pronada, halteres à frente das coxas, deslizando rente às pernas." },
+    "Elevação de quadril unilateral": { t: "Braços no chão ao lado do corpo, palmas para baixo, para estabilizar." },
+    "Hip thrust com barra": { w: 1.6, t: "Pronada, mãos um pouco além do quadril, só para estabilizar a barra. Use uma espuma na barra." },
+    "Hip thrust com halter": { t: "Halter na horizontal sobre o quadril, seguro pelas duas pontas." },
+    "Hip thrust unilateral": { t: "Braços abertos apoiados no banco para estabilizar o tronco." },
+    "Mesa flexora": { t: "Segure as manoplas na frente para manter o quadril colado no banco." },
+    "Flexão nórdica assistida": { t: "Mãos à frente do peito, prontas para amortecer a descida." },
+    "Cadeira extensora": { t: "Segure as alças laterais do banco para não levantar o quadril." },
+    "Agachamento sissy": { t: "Uma mão num apoio fixo (barra, batente) só para equilíbrio." },
+    "Panturrilha em pé na máquina": { t: "Mãos nas alças da máquina; ombros firmes sob as almofadas." },
+    "Panturrilha em pé com halter": { t: "Halteres ao lado do corpo, pegada neutra." },
+    "Panturrilha unilateral no degrau": { t: "Mão livre na parede; a outra pode segurar um halter do lado da perna que trabalha." },
+    "Supino reto com barra": { w: 1.5, t: "Pronada, ~1,5× a largura dos ombros (antebraço na vertical embaixo). Barra na base da palma, punho reto, polegar em volta da barra. Pegadas muito abertas aumentam o estresse no ombro.", r: "Green & Comfort (2007), Strength Cond J" },
+    "Supino reto com halteres": { t: "Pronada ou levemente girada para dentro (~45°), punhos retos sobre os cotovelos." },
+    "Flexão de braço": { w: 1.3, t: "Mãos um pouco além dos ombros, na linha do peito, dedos à frente." },
+    "Flexão com mãos afastadas": { w: 1.8, t: "Mãos bem além dos ombros, dedos levemente para fora." },
+    "Flexão com pés elevados": { w: 1.3, t: "Mãos um pouco além dos ombros, na linha do peito." },
+    "Flexão inclinada (mãos no banco)": { w: 1.3, t: "Mãos na borda do apoio, um pouco além dos ombros." },
+    "Flexão inclinada aberta": { w: 1.8, t: "Mãos bem além dos ombros na borda do apoio." },
+    "Flexão inclinada fechada": { w: 0.8, t: "Mãos próximas, na largura do peito ou menos." },
+    "Supino inclinado com halteres": { t: "Pronada ou levemente girada para dentro, punhos retos sobre os cotovelos." },
+    "Crucifixo na polia (crossover)": { t: "Pegada neutra ou pronada nas manoplas; pense em \"abraçar uma árvore\"." },
+    "Crucifixo com halteres": { t: "Pegada neutra (palmas uma para a outra), cotovelos levemente flexionados." },
+    "Desenvolvimento com halteres": { t: "Pronada (palmas à frente) ou neutra se o ombro incomodar; punhos sobre os cotovelos." },
+    "Desenvolvimento com elástico": { t: "Pronada, mãos na altura dos ombros." },
+    "Flexão pike": { w: 1.2, t: "Mãos na largura dos ombros, dedos abertos à frente." },
+    "Elevação lateral com halteres": { t: "Pegada neutra a levemente pronada; não gire o polegar para baixo (\"esvaziar a lata\"), que aperta o ombro.", r: "Reinold et al. (2007), J Athl Train" },
+    "Elevação lateral com elástico": { t: "Pegada neutra, sem girar o polegar para baixo." },
+    "Face pull na polia": { t: "Corda com pegada neutra e polegares para trás; puxe abrindo as mãos ao lado das orelhas." },
+    "Crucifixo invertido com halteres": { t: "Pegada neutra (palmas para dentro)." },
+    "Y-raise deitado": { t: "Polegares para cima, braços em Y (~45° da cabeça)." },
+    "Remada baixa na polia": { t: "Triângulo com pegada neutra. Pegada aberta ou fechada muda pouco a ativação; escolha a mais confortável.", r: "Lehman et al. (2004), Dyn Med" },
+    "Remada unilateral com halter": { t: "Pegada neutra (palma para o corpo)." },
+    "Remada invertida": { w: 1.3, t: "Pronada, mãos um pouco além dos ombros." },
+    "Remada curvada com barra": { w: 1.3, t: "Pronada, mãos um pouco além dos ombros. Supinada (palmas para cima) também funciona e envolve mais o bíceps." },
+    "Remada curvada com halteres": { t: "Pegada neutra ou pronada." },
+    "Remada invertida pegada supinada": { w: 1.0, t: "Supinada (palmas para você), mãos na largura dos ombros." },
+    "Puxada frontal na polia": { w: 1.5, t: "Pronada, ~1,5× a largura dos ombros, puxando à frente até o peito. Atrás da nuca não traz vantagem e aumenta o risco no ombro.", r: "Signorile et al. (2002), JSCR; Andersen et al. (2014), JSCR" },
+    "Pullover com halter": { t: "As duas mãos em concha segurando a cabeça do halter (polegares entrelaçados)." },
+    "Barra fixa (ou negativa)": { w: 1.4, t: "Pronada, um pouco além dos ombros. A supinada (palmas para você) é mais fácil e envolve mais o bíceps." },
+    "Barra fixa com elástico": { w: 1.4, t: "Pronada, um pouco além dos ombros." },
+    "Rosca direta com barra": { w: 1.0, t: "Supinada (palmas para cima), mãos na largura dos ombros. Barra W alivia os punhos." },
+    "Rosca alternada com halteres": { t: "Supinada; gire a palma para cima durante a subida." },
+    "Rosca com elástico": { t: "Supinada, mãos na largura dos ombros." },
+    "Tríceps na polia (corda)": { t: "Pegada neutra na corda, polegares para cima; abra as pontas no final." },
+    "Tríceps francês com halter": { t: "As duas mãos em concha sob a cabeça do halter." },
+    "Flexão diamante": { w: 0.3, t: "Mãos juntas sob o peito, polegares e indicadores formando um losango." },
+    "Abdominal na polia": { t: "Corda ao lado da cabeça, mãos junto às orelhas." },
+    "Abdominal com carga": { t: "Anilha ou halter abraçado ao peito." },
+    "Prancha / abdominal": { t: "Antebraços paralelos, mãos soltas ou unidas." },
+  };
+  for (const [k, v] of Object.entries(G)) if (M[k]) M[k].grip = v;
+
   function media(name) { return M[name] || null; }
   function videoUrl(name) {
     return "https://www.youtube.com/results?search_query=" + encodeURIComponent(name + " execução correta");
