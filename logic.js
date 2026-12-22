@@ -19,75 +19,116 @@
   // gym = academia completa, db = halteres em casa, bw = peso corporal/elástico
   // ------------------------------------------------------------------ //
   const PATTERNS = {
-    squat:    { muscle: "Quadríceps", type: "compound", lower: true,
+    // ---- Pernas ----
+    squat:    { muscle: "Quadríceps", sec: "Glúteos", type: "compound", lower: true,
                 gym: "Agachamento livre", db: "Agachamento goblet", bw: "Agachamento búlgaro" },
-    legpress: { muscle: "Quadríceps", type: "compound", lower: true,
+    hack:     { muscle: "Quadríceps", sec: "Glúteos", type: "compound", lower: true,
+                gym: "Agachamento hack", db: "Agachamento búlgaro", bw: "Agachamento livre (peso do corpo)" },
+    legpress: { muscle: "Quadríceps", sec: "Glúteos", type: "compound", lower: true,
                 gym: "Leg press 45°", db: "Afundo com halteres", bw: "Afundo alternado" },
-    hinge:    { muscle: "Posteriores/Glúteos", type: "compound", lower: true,
-                gym: "Levantamento terra romeno", db: "Stiff com halteres", bw: "Elevação de quadril unilateral" },
-    hipthrust:{ muscle: "Glúteos", type: "compound", lower: true,
-                gym: "Hip thrust com barra", db: "Hip thrust com halter", bw: "Hip thrust unilateral" },
-    hamcurl:  { muscle: "Posteriores/Glúteos", type: "isolation", lower: false,
-                gym: "Mesa flexora", db: "Flexão nórdica assistida", bw: "Flexão nórdica assistida" },
+    lunge:    { muscle: "Quadríceps", sec: "Glúteos", type: "compound", lower: true,
+                gym: "Passada com halteres", db: "Subida no banco (step-up)", bw: "Subida no banco (step-up)" },
     legext:   { muscle: "Quadríceps", type: "isolation", lower: false,
                 gym: "Cadeira extensora", db: "Agachamento sissy", bw: "Agachamento sissy" },
+    hinge:    { muscle: "Posteriores", sec: "Glúteos", type: "compound", lower: true,
+                gym: "Levantamento terra romeno", db: "Stiff com halteres", bw: "Elevação de quadril unilateral" },
+    // Flexora sentada gera mais hipertrofia que a deitada (Maeo et al., 2021)
+    hamcurl:  { muscle: "Posteriores", type: "isolation", lower: false,
+                gym: "Cadeira flexora (sentado)", db: "Flexão nórdica assistida", bw: "Flexão nórdica assistida" },
+    hamcurl2: { muscle: "Posteriores", type: "isolation", lower: false,
+                gym: "Mesa flexora", db: "Stiff unilateral com halter", bw: "Flexão nórdica assistida" },
+    hipthrust:{ muscle: "Glúteos", type: "compound", lower: true,
+                gym: "Hip thrust com barra", db: "Hip thrust com halter", bw: "Hip thrust unilateral" },
+    abductor: { muscle: "Glúteos", type: "isolation", lower: false,
+                gym: "Cadeira abdutora", db: "Caminhada lateral com elástico", bw: "Caminhada lateral com elástico" },
     calf:     { muscle: "Panturrilhas", type: "isolation", lower: false,
                 gym: "Panturrilha em pé na máquina", db: "Panturrilha em pé com halter", bw: "Panturrilha unilateral no degrau" },
-    hpush:    { muscle: "Peito", type: "compound", lower: false,
+    calf2:    { muscle: "Panturrilhas", type: "isolation", lower: false,
+                gym: "Panturrilha sentada", db: "Panturrilha sentada com halter", bw: "Panturrilha unilateral no degrau" },
+    // ---- Peito ----
+    hpush:    { muscle: "Peito", sec: "Tríceps", type: "compound", lower: false,
                 gym: "Supino reto com barra", db: "Supino reto com halteres", bw: "Flexão de braço" },
-    ipush:    { muscle: "Peito", type: "compound", lower: false,
+    ipush:    { muscle: "Peito", sec: "Tríceps", type: "compound", lower: false,
                 gym: "Supino inclinado com halteres", db: "Supino inclinado com halteres", bw: "Flexão com pés elevados" },
+    mpush:    { muscle: "Peito", sec: "Tríceps", type: "compound", lower: false,
+                gym: "Supino máquina", db: "Flexão de braço", bw: "Flexão com pausa embaixo" },
     fly:      { muscle: "Peito", type: "isolation", lower: false,
                 gym: "Crucifixo na polia (crossover)", db: "Crucifixo com halteres", bw: "Flexão com mãos afastadas" },
-    vpush:    { muscle: "Ombros", type: "compound", lower: false,
-                gym: "Desenvolvimento com halteres", db: "Desenvolvimento com halteres", bw: "Flexão pike" },
-    hpull:    { muscle: "Costas", type: "compound", lower: false,
+    pecdeck:  { muscle: "Peito", type: "isolation", lower: false,
+                gym: "Voador (peck deck)", db: "Crucifixo inclinado com halteres", bw: "Flexão com mãos afastadas" },
+    // ---- Costas ----
+    hpull:    { muscle: "Costas", sec: "Bíceps", type: "compound", lower: false,
                 gym: "Remada baixa na polia", db: "Remada unilateral com halter", bw: "Remada invertida" },
-    hpull2:   { muscle: "Costas", type: "compound", lower: false,
+    hpull2:   { muscle: "Costas", sec: "Bíceps", type: "compound", lower: false,
                 gym: "Remada curvada com barra", db: "Remada curvada com halteres", bw: "Remada invertida pegada supinada" },
-    vpull:    { muscle: "Costas", type: "compound", lower: false,
+    vpull:    { muscle: "Costas", sec: "Bíceps", type: "compound", lower: false,
                 gym: "Puxada frontal na polia", db: "Pullover com halter", bw: "Barra fixa (ou negativa)" },
+    vpull2:   { muscle: "Costas", sec: "Bíceps", type: "compound", lower: false,
+                gym: "Puxada supinada", db: "Remada curvada pegada neutra", bw: "Barra fixa supinada (chin-up)" },
+    // ---- Ombros ----
+    vpush:    { muscle: "Ombros", sec: "Tríceps", type: "compound", lower: false,
+                gym: "Desenvolvimento com halteres", db: "Desenvolvimento com halteres", bw: "Flexão pike" },
     latraise: { muscle: "Ombros", type: "isolation", lower: false,
                 gym: "Elevação lateral com halteres", db: "Elevação lateral com halteres", bw: "Elevação lateral com elástico" },
+    latraise2:{ muscle: "Ombros", type: "isolation", lower: false,
+                gym: "Elevação lateral na polia", db: "Elevação lateral inclinada", bw: "Elevação lateral com elástico" },
     reardelt: { muscle: "Ombros", type: "isolation", lower: false,
                 gym: "Face pull na polia", db: "Crucifixo invertido com halteres", bw: "Y-raise deitado" },
+    // ---- Braços ----
     biceps:   { muscle: "Bíceps", type: "isolation", lower: false,
                 gym: "Rosca direta com barra", db: "Rosca alternada com halteres", bw: "Rosca com elástico" },
+    biceps2:  { muscle: "Bíceps", type: "isolation", lower: false,
+                gym: "Rosca martelo", db: "Rosca martelo", bw: "Rosca martelo com elástico" },
+    // Bíceps alongado (braço atrás do corpo)
+    biceps3:  { muscle: "Bíceps", type: "isolation", lower: false,
+                gym: "Rosca inclinada com halteres", db: "Rosca inclinada com halteres", bw: "Rosca com elástico" },
     triceps:  { muscle: "Tríceps", type: "isolation", lower: false,
-                gym: "Tríceps na polia (corda)", db: "Tríceps francês com halter", bw: "Flexão diamante" },
+                gym: "Tríceps na polia (corda)", db: "Tríceps coice com halter", bw: "Flexão diamante" },
+    // Tríceps acima da cabeça cresce ~1,5x mais que no pulley (Maeo et al., 2023)
+    triceps2: { muscle: "Tríceps", type: "isolation", lower: false,
+                gym: "Tríceps francês na polia", db: "Tríceps francês com halter", bw: "Tríceps no banco" },
+    // ---- Abdômen ----
     core:     { muscle: "Abdômen", type: "isolation", lower: false,
                 gym: "Abdominal na polia", db: "Abdominal com carga", bw: "Prancha / abdominal" },
+    core2:    { muscle: "Abdômen", type: "isolation", lower: false,
+                gym: "Elevação de pernas na barra", db: "Elevação de pernas no banco", bw: "Elevação de pernas no banco" },
   };
 
-  // Divisões por número de dias. Cada músculo grande aparece ≥2x/semana.
+  /* Divisões por número de dias, com a lista de cada treino em ORDEM DE PRIORIDADE.
+   * O gerador coloca exercícios até acabar o tempo do treino e depois distribui
+   * séries extras para fechar o volume semanal de cada músculo.
+   * - Cada músculo é treinado ≥2x/semana (Schoenfeld et al., 2016)
+   * - Os treinos A e B usam exercícios diferentes para o mesmo músculo: variar
+   *   exercícios distribui melhor a hipertrofia entre as regiões do músculo
+   *   (Fonseca et al., 2014; Kassiano et al., 2022) */
   const TEMPLATES = {
-    2: [["Full body A", ["squat", "hpush", "hpull", "hinge", "vpush", "vpull", "calf", "core"]],
-        ["Full body B", ["hinge", "ipush", "vpull", "legpress", "hpull2", "latraise", "biceps", "triceps"]]],
-    3: [["Full body A", ["squat", "hpush", "hpull", "hamcurl", "latraise", "triceps", "calf"]],
-        ["Full body B", ["hinge", "vpush", "vpull", "legext", "fly", "biceps", "core"]],
-        ["Full body C", ["legpress", "ipush", "hpull2", "hipthrust", "reardelt", "triceps", "biceps"]]],
-    4: [["Superiores A", ["hpush", "hpull", "vpush", "vpull", "latraise", "triceps", "biceps"]],
-        ["Inferiores A", ["squat", "hinge", "legext", "hamcurl", "calf", "core"]],
-        ["Superiores B", ["ipush", "vpull", "hpull2", "fly", "reardelt", "biceps", "triceps"]],
-        ["Inferiores B", ["hinge", "legpress", "hipthrust", "hamcurl", "calf", "core"]]],
-    5: [["Superiores", ["hpush", "hpull", "vpush", "vpull", "latraise", "biceps", "triceps"]],
-        ["Inferiores", ["squat", "hinge", "legext", "hamcurl", "calf"]],
-        ["Empurrar", ["ipush", "vpush", "fly", "latraise", "triceps", "core"]],
-        ["Puxar", ["vpull", "hpull2", "reardelt", "biceps", "core"]],
-        ["Pernas", ["legpress", "hipthrust", "hamcurl", "legext", "calf"]]],
-    6: [["Empurrar A", ["hpush", "vpush", "ipush", "latraise", "triceps"]],
-        ["Puxar A", ["vpull", "hpull", "reardelt", "biceps", "core"]],
-        ["Pernas A", ["squat", "hinge", "legext", "hamcurl", "calf"]],
-        ["Empurrar B", ["ipush", "vpush", "fly", "latraise", "triceps"]],
-        ["Puxar B", ["hpull2", "vpull", "reardelt", "biceps", "core"]],
-        ["Pernas B", ["legpress", "hipthrust", "hamcurl", "legext", "calf"]]],
+    2: [["Full body A", ["squat", "hpush", "vpull", "hamcurl", "vpush", "latraise", "triceps2", "biceps", "calf", "core", "fly"]],
+        ["Full body B", ["hinge", "ipush", "hpull", "legpress", "latraise2", "biceps3", "triceps", "calf2", "reardelt", "core2"]]],
+    3: [["Full body A", ["squat", "hpush", "hpull", "hamcurl", "latraise", "triceps2", "biceps", "calf", "core"]],
+        ["Full body B", ["hinge", "vpush", "vpull", "hack", "pecdeck", "biceps3", "reardelt", "abductor", "core2"]],
+        ["Full body C", ["legpress", "ipush", "vpull2", "hipthrust", "latraise2", "triceps", "biceps2", "calf2", "hamcurl2"]]],
+    4: [["Superiores A", ["hpush", "hpull", "vpush", "vpull", "latraise", "triceps2", "biceps", "fly", "reardelt"]],
+        ["Inferiores A", ["squat", "hinge", "legext", "hamcurl", "calf", "abductor", "core"]],
+        ["Superiores B", ["ipush", "vpull2", "hpull2", "latraise2", "pecdeck", "biceps3", "triceps", "reardelt", "core2"]],
+        ["Inferiores B", ["hack", "hipthrust", "hamcurl2", "lunge", "legext", "calf2", "core2"]]],
+    5: [["Superiores", ["hpush", "hpull", "vpush", "vpull", "latraise", "biceps", "triceps2", "reardelt"]],
+        ["Inferiores", ["squat", "hinge", "legext", "hamcurl", "calf", "core"]],
+        ["Empurrar", ["ipush", "mpush", "pecdeck", "latraise2", "triceps", "triceps2", "core2"]],
+        ["Puxar", ["vpull2", "hpull2", "reardelt", "biceps3", "biceps2", "latraise"]],
+        ["Pernas", ["hack", "hipthrust", "hamcurl2", "lunge", "calf2", "abductor"]]],
+    6: [["Empurrar A", ["hpush", "vpush", "pecdeck", "latraise", "triceps2", "triceps"]],
+        ["Puxar A", ["vpull", "hpull", "reardelt", "biceps", "biceps3", "core"]],
+        ["Pernas A", ["squat", "hinge", "legext", "hamcurl", "calf", "core2"]],
+        ["Empurrar B", ["ipush", "mpush", "fly", "latraise2", "triceps2"]],
+        ["Puxar B", ["vpull2", "hpull2", "reardelt", "biceps2", "latraise"]],
+        ["Pernas B", ["hack", "hipthrust", "hamcurl2", "lunge", "calf2", "abductor"]]],
   };
 
   // Séries por exercício conforme experiência (iniciantes respondem a menos volume)
   const SETS = {
     iniciante:     { compound: 3, isolation: 2 },
-    intermediario: { compound: 3, isolation: 3 },
-    avancado:      { compound: 4, isolation: 3 },
+    intermediario: { compound: 3, isolation: 2 },
+    avancado:      { compound: 3, isolation: 3 },
   };
 
   // Faixas de repetição, RIR e descanso por objetivo
@@ -101,18 +142,12 @@
       if (type === "compound") return { repMin: 8, repMax: 12, rir: 3, rest: 120 };
       return { repMin: 12, repMax: 15, rir: 2, rest: 60 };
     }
-    // hipertrofia e emagrecimento (no déficit o treino pesado preserva músculo)
-    if (type === "compound") return { repMin: 6, repMax: 10, rir: 2, rest: 150 };
+    // hipertrofia e emagrecimento (no déficit o treino pesado preserva músculo).
+    // Acima de ~90 s o descanso traz pouco ganho extra (Singer et al., 2024): 2 min nos compostos
+    if (type === "compound") return { repMin: 6, repMax: 10, rir: 2, rest: 120 };
     return { repMin: 10, repMax: 15, rir: 1, rest: 75 };
   }
 
-  function maxExercises(minutes) {
-    if (minutes <= 40) return 4;
-    if (minutes <= 50) return 5;
-    if (minutes <= 65) return 6;
-    if (minutes <= 80) return 7;
-    return 8;
-  }
 
   const LOAD_METHOD =
     "1ª sessão: faça 1 série de teste com uma carga que você aguente ~10 reps com 1-2 de sobra. " +
@@ -142,14 +177,18 @@
     "Flexão pike": "Desenvolvimento com elástico",
     "Barra fixa (ou negativa)": "Barra fixa com elástico",
     "Flexão diamante": "Flexão inclinada fechada",
+    "Barra fixa supinada (chin-up)": "Barra fixa com elástico",
+    "Agachamento livre (peso do corpo)": "Agachamento no banco",
+    "Flexão com pausa embaixo": "Flexão inclinada (mãos no banco)",
+    "Tríceps no banco": "Flexão inclinada fechada",
   };
 
   // Fração do peso corporal movida em exercícios sem carga externa (Ebben et al., 2011, JSCR)
   const BW_FRACTION = {
-    "Flexão de braço": 0.64, "Flexão com mãos afastadas": 0.64, "Flexão diamante": 0.64,
+    "Flexão de braço": 0.64, "Flexão com mãos afastadas": 0.64, "Flexão diamante": 0.64, "Flexão com pausa embaixo": 0.64,
     "Flexão com pés elevados": 0.70,
     "Flexão inclinada (mãos no banco)": 0.41, "Flexão inclinada aberta": 0.41, "Flexão inclinada fechada": 0.41,
-    "Barra fixa (ou negativa)": 1.0,
+    "Barra fixa (ou negativa)": 1.0, "Barra fixa supinada (chin-up)": 1.0,
   };
   function bodyweightLoad(name, weightKg) {
     const f = BW_FRACTION[name];
@@ -157,8 +196,21 @@
   }
 
   // Explica, com referências, como o perfil mudou o programa
-  function planRationale(profile) {
+  function planRationale(profile, plan) {
     const out = [];
+    if (plan) {
+      const vol = weeklyVolume(plan), exp = profile.experience || "iniciante";
+      const low = Object.keys(vol).filter((m) => vol[m] < Math.min(10, targetFor(m, exp)));
+      const mins = plan.days.map((d) => Math.round(dayMinutes(d)));
+      out.push(low.length
+        ? { t: "Seu tempo limita o volume",
+            d: `Com ${plan.days.length} treinos de ${profile.minutes} min, ${low.join(", ")} ficam abaixo de 10 séries por semana. ` +
+               "Você ainda vai evoluir (ganhos aparecem mesmo com menos de 5 séries/semana), mas mais devagar. Para resultado máximo, aumente o tempo ou os dias.",
+            r: "Schoenfeld, Ogborn & Krieger (2017), J Sports Sci; Pelland et al. (2024)" }
+        : { t: "Volume na faixa ideal",
+            d: `Cada músculo grande recebe ${Math.min(...Object.entries(vol).filter(([m]) => targetFor(m, exp) > 8).map(([, v]) => v)).toLocaleString("pt-BR")} ou mais séries por semana (contando 0,5 quando ele ajuda em outro exercício), treinado 2x ou mais. Cada treino leva ~${Math.min(...mins)}-${Math.max(...mins)} min com aquecimento.`,
+            r: "Schoenfeld et al. (2016, 2017); Pelland et al. (2024)" });
+    }
     const m = bodyMetrics(profile);
     const fem = profile.sex === "f";
     out.push({ t: "Mesmo programa para homens e mulheres",
@@ -179,45 +231,90 @@
     return out;
   }
 
+  // Séries semanais-alvo por músculo (contando 0,5 para trabalho indireto).
+  // Faixa com mais ganho: 10-20 (Schoenfeld et al., 2017; Pelland et al., 2024).
+  const TARGET = { iniciante: 10, intermediario: 12, avancado: 14 };
+  // Panturrilha e abdômen também trabalham nos compostos (estabilização); meta menor
+  const targetFor = (m, exp) => (m === "Panturrilhas" || m === "Abdômen" ? 8 : TARGET[exp] || 10);
+  const MAX_SETS = { compound: 5, isolation: 4 };
+  const SET_SECONDS = 40;        // execução média de uma série
+  const WARMUP_MIN = 8;          // aquecimento + séries de aproximação
+
+  const exMinutes = (e) => (e.sets * (e.rest + SET_SECONDS)) / 60;
+  const dayMinutes = (d) => d.exercises.reduce((a, e) => a + exMinutes(e), 0) + WARMUP_MIN;
+
   function generatePlan(profile) {
     const days = Math.min(6, Math.max(2, Number(profile.days) || 3));
     const equip = profile.equipment || "gym";
     const exp = profile.experience || "iniciante";
     const goal = profile.goal || "hipertrofia";
-    const limit = maxExercises(Number(profile.minutes) || 60);
+    const minutes = Number(profile.minutes) || 60;
+    // Até 50 min o app junta exercícios em supersets, que economizam ~1/3 do tempo
+    const budget = minutes <= 50 ? minutes * 1.25 : minutes;
     const bm = bodyMetrics(profile);
     const obese = !!(bm && bm.bmi >= 30);
     const fem = profile.sex === "f";
-    const plan = TEMPLATES[days].map(([name, slots]) => ({
-      name,
-      exercises: slots.slice(0, limit).map((p, i) => {
-        const pat = PATTERNS[p];
-        const s = scheme(goal, pat.type, i === 0 && pat.type === "compound");
-        return {
-          id: name + ":" + p,
-          pattern: p,
-          name: (obese && REGRESSION[pat[equip] || pat.gym]) || pat[equip] || pat.gym,
-          muscle: pat.muscle,
-          type: pat.type,
-          lower: pat.lower,
-          sets: SETS[exp][pat.type],
-          repMin: s.repMin,
-          repMax: s.repMax,
-          rir: s.rir,
-          rest: fem && pat.type === "isolation" ? Math.max(60, s.rest - 15) : s.rest,
-          load: null,
-          step: equip === "bw" ? 0 : 1,
-        };
-      }),
-    }));
-    const out = { createdAt: today(), profile: { ...profile, days }, days: plan, method: LOAD_METHOD };
+
+    const make = (dayName, p, first) => {
+      const pat = PATTERNS[p];
+      const s = scheme(goal, pat.type, first && pat.type === "compound");
+      return {
+        id: dayName + ":" + p,
+        pattern: p,
+        name: (obese && REGRESSION[pat[equip] || pat.gym]) || pat[equip] || pat.gym,
+        muscle: pat.muscle,
+        sec: pat.sec || null,
+        type: pat.type,
+        lower: pat.lower,
+        sets: SETS[exp][pat.type],
+        repMin: s.repMin,
+        repMax: s.repMax,
+        rir: s.rir,
+        rest: fem && pat.type === "isolation" ? Math.max(60, s.rest - 15) : s.rest,
+        load: null,
+        step: equip === "bw" ? 0 : 1,
+      };
+    };
+
+    // 1) Cada treino recebe exercícios na ordem de prioridade enquanto couberem no tempo
+    const plan = TEMPLATES[days].map(([name, slots]) => {
+      const day = { name, exercises: [] };
+      for (const p of slots) {
+        const e = make(name, p, day.exercises.length === 0);
+        const names = day.exercises.map((x) => x.name);
+        if (names.includes(e.name)) continue;  // sem repetir exercício no mesmo dia
+        if (dayMinutes(day) + exMinutes(e) <= budget || day.exercises.length < 3) day.exercises.push(e);
+      }
+      return day;
+    });
+
+    // 2) Fecha o volume semanal: séries extras no músculo mais atrasado, onde houver tempo
+    const out = { createdAt: today(), profile: { ...profile, days }, days: plan, method: LOAD_METHOD, libVersion: 2 };
+    for (let guard = 0; guard < 200; guard++) {
+      const vol = weeklyVolume(out);
+      const behind = Object.keys(vol).filter((m) => vol[m] < targetFor(m, exp)).sort((a, b) => vol[a] / targetFor(a, exp) - vol[b] / targetFor(b, exp));
+      let added = false;
+      for (const m of behind) {
+        const cands = [];
+        for (const d of plan) for (const e of d.exercises)
+          if (e.muscle === m && e.sets < MAX_SETS[e.type] && dayMinutes(d) + (e.rest + SET_SECONDS) / 60 <= budget) cands.push(e);
+        cands.sort((a, b) => a.sets - b.sets);
+        if (cands.length) { cands[0].sets++; added = true; break; }
+      }
+      if (!added) break;
+    }
     return assignTechniques(out);
   }
 
-  // Séries semanais por grupo muscular (para comparar com 10-20)
+  // Séries semanais por músculo: 1 por série direta + 0,5 quando o músculo ajuda
+  // (ex.: tríceps no supino), como em Pelland et al. (2024)
   function weeklyVolume(plan) {
     const vol = {};
-    for (const d of plan.days) for (const e of d.exercises) vol[e.muscle] = (vol[e.muscle] || 0) + e.sets;
+    for (const d of plan.days) for (const e of d.exercises) {
+      vol[e.muscle] = (vol[e.muscle] || 0) + e.sets;
+      const sec = e.sec !== undefined ? e.sec : PATTERNS[e.pattern]?.sec;
+      if (sec) vol[sec] = (vol[sec] || 0) + e.sets * 0.5;
+    }
     return vol;
   }
 
@@ -467,7 +564,7 @@
     return Number.isInteger(x) ? String(x) : x.toFixed(1).replace(".", ",");
   }
 
-  const PT = { bodyMetrics, planRationale, bodyweightLoad, BW_FRACTION, REGRESSION, PATTERNS, TEMPLATES, TECHNIQUES, assignTechniques, adaptTechnique, techLoads, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
+  const PT = { dayMinutes, TARGET, targetFor, bodyMetrics, planRationale, bodyweightLoad, BW_FRACTION, REGRESSION, PATTERNS, TEMPLATES, TECHNIQUES, assignTechniques, adaptTechnique, techLoads, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
                exerciseHistory, weeklyFeedback, today, addDays, daysBetween, fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = PT;
   else root.PT = PT;
