@@ -119,12 +119,75 @@
     "Use \"Calcular carga\" para achar a carga de trabalho. Depois, dupla progressão: " +
     "ao bater o topo da faixa em todas as séries com o RIR alvo, o app manda subir.";
 
+  // ------------------------------------------------------------------ //
+  // Perfil corporal: altura, peso e gênero
+  // ------------------------------------------------------------------ //
+  function bodyMetrics(p) {
+    const h = Number(p.heightCm), w = Number(p.weightKg);
+    if (!(h > 100 && h < 250 && w > 30 && w < 300)) return null;
+    const bmi = w / (h / 100) ** 2;
+    const cls = bmi < 18.5 ? "abaixo do peso" : bmi < 25 ? "peso adequado" : bmi < 30 ? "sobrepeso" : bmi < 35 ? "obesidade grau I" : bmi < 40 ? "obesidade grau II" : "obesidade grau III";
+    return { bmi: Math.round(bmi * 10) / 10, cls, heightCm: h, weightKg: w };
+  }
+
+  /* IMC ≥ 30: exercícios com o peso do corpo trocados por versões com menos carga
+   * articular e que permitem fazer as repetições na faixa certa (ACSM, Donnelly et al. 2009;
+   * flexão inclinada move ~41% do peso vs 64% da flexão normal — Ebben et al. 2011). */
+  const REGRESSION = {
+    "Agachamento búlgaro": "Agachamento no banco",
+    "Agachamento sissy": "Subida no banco (step-up)",
+    "Flexão de braço": "Flexão inclinada (mãos no banco)",
+    "Flexão com pés elevados": "Flexão inclinada (mãos no banco)",
+    "Flexão com mãos afastadas": "Flexão inclinada aberta",
+    "Flexão pike": "Desenvolvimento com elástico",
+    "Barra fixa (ou negativa)": "Barra fixa com elástico",
+    "Flexão diamante": "Flexão inclinada fechada",
+  };
+
+  // Fração do peso corporal movida em exercícios sem carga externa (Ebben et al., 2011, JSCR)
+  const BW_FRACTION = {
+    "Flexão de braço": 0.64, "Flexão com mãos afastadas": 0.64, "Flexão diamante": 0.64,
+    "Flexão com pés elevados": 0.70,
+    "Flexão inclinada (mãos no banco)": 0.41, "Flexão inclinada aberta": 0.41, "Flexão inclinada fechada": 0.41,
+    "Barra fixa (ou negativa)": 1.0,
+  };
+  function bodyweightLoad(name, weightKg) {
+    const f = BW_FRACTION[name];
+    return f && weightKg ? Math.round(f * weightKg) : null;
+  }
+
+  // Explica, com referências, como o perfil mudou o programa
+  function planRationale(profile) {
+    const out = [];
+    const m = bodyMetrics(profile);
+    const fem = profile.sex === "f";
+    out.push({ t: "Mesmo programa para homens e mulheres",
+      d: "Homens e mulheres ganham músculo na mesma proporção relativa ao treinar; por isso volume, repetições e progressão são os mesmos." +
+         (fem ? " Mulheres tendem a se recuperar mais rápido entre séries, então o descanso dos exercícios isolados ficou 15 s menor." : ""),
+      r: "Roberts et al. (2020), JSCR" + (fem ? "; Hunter (2014), Acta Physiol" : "") });
+    if (m) {
+      out.push({ t: `IMC ${String(m.bmi).replace(".", ",")} (${m.cls})`,
+        d: m.bmi >= 30
+          ? "Exercícios com o peso do corpo foram trocados por versões apoiadas (ex.: flexão inclinada), que poupam as articulações e permitem fazer as repetições certas. Conforme você ficar mais forte, troque pelas versões clássicas."
+          : "Não exige adaptações na escolha dos exercícios. Nos exercícios com o peso do corpo, o app calcula quantos kg você move.",
+        r: m.bmi >= 30 ? "ACSM — Donnelly et al. (2009), MSSE; Ebben et al. (2011), JSCR" : "Ebben et al. (2011), JSCR" });
+      if (profile.goal === "emagrecimento" || m.bmi >= 25)
+        out.push({ t: "Atividade aeróbica",
+          d: "Para perda de gordura, some ao treino de força 150-300 min/semana de atividade moderada (ex.: caminhada rápida). O treino de força preserva a massa muscular durante o déficit calórico.",
+          r: "OMS (2020); Donnelly et al. (2009), MSSE; Cava et al. (2017), Adv Nutr" });
+    }
+    return out;
+  }
+
   function generatePlan(profile) {
     const days = Math.min(6, Math.max(2, Number(profile.days) || 3));
     const equip = profile.equipment || "gym";
     const exp = profile.experience || "iniciante";
     const goal = profile.goal || "hipertrofia";
     const limit = maxExercises(Number(profile.minutes) || 60);
+    const bm = bodyMetrics(profile);
+    const obese = !!(bm && bm.bmi >= 30);
+    const fem = profile.sex === "f";
     const plan = TEMPLATES[days].map(([name, slots]) => ({
       name,
       exercises: slots.slice(0, limit).map((p, i) => {
@@ -133,7 +196,7 @@
         return {
           id: name + ":" + p,
           pattern: p,
-          name: pat[equip] || pat.gym,
+          name: (obese && REGRESSION[pat[equip] || pat.gym]) || pat[equip] || pat.gym,
           muscle: pat.muscle,
           type: pat.type,
           lower: pat.lower,
@@ -141,7 +204,7 @@
           repMin: s.repMin,
           repMax: s.repMax,
           rir: s.rir,
-          rest: s.rest,
+          rest: fem && pat.type === "isolation" ? Math.max(60, s.rest - 15) : s.rest,
           load: null,
           step: equip === "bw" ? 0 : 1,
         };
@@ -404,7 +467,7 @@
     return Number.isInteger(x) ? String(x) : x.toFixed(1).replace(".", ",");
   }
 
-  const PT = { PATTERNS, TEMPLATES, TECHNIQUES, assignTechniques, adaptTechnique, techLoads, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
+  const PT = { bodyMetrics, planRationale, bodyweightLoad, BW_FRACTION, REGRESSION, PATTERNS, TEMPLATES, TECHNIQUES, assignTechniques, adaptTechnique, techLoads, generatePlan, weeklyVolume, progression, startingLoad, e1rm,
                exerciseHistory, weeklyFeedback, today, addDays, daysBetween, fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = PT;
   else root.PT = PT;
