@@ -43,6 +43,7 @@
   const BLANK = () => ({ plan: null, logs: [], deloads: [], deloadUntil: null, draft: null });
   let S = Object.assign(BLANK(), load());
   if (S.plan && !S.plan.techVersion) { PT.assignTechniques(S.plan); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+  if (S.plan && !S.plan.meso) { S.plan.meso = { start: PT.today() }; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert("Não consegui salvar no aparelho: " + e.message); }
   }
@@ -132,16 +133,102 @@
     sheet.classList.add("show");
     document.body.classList.add("noscroll");
   }
+  function openSheet(inner) {
+    const sheet = document.getElementById("sheet");
+    sheet.innerHTML = `<div class="sheet-card" role="dialog" aria-modal="true"><div class="grab"></div>${inner}</div>`;
+    sheet.classList.add("show");
+    document.body.classList.add("noscroll");
+  }
   function closeDemo() {
     const sheet = document.getElementById("sheet");
     sheet.classList.remove("show"); sheet.innerHTML = ""; document.body.classList.remove("noscroll");
   }
   document.getElementById("sheet").addEventListener("click", (ev) => {
-    if (ev.target.id === "sheet" || ev.target.closest("[data-close]")) closeDemo();
+    if (ev.target.id === "sheet" || ev.target.closest("[data-close]")) return closeDemo();
+    const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.swapTo) return doSwap(b.dataset.swapTo, b.dataset.name);
+    if (b.dataset.saveLog != null) return saveLog(Number(b.dataset.saveLog));
+    if (b.dataset.delLog != null) return deleteLog(Number(b.dataset.delLog));
   });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeDemo(); });
 
-  const inDeload = () => S.deloadUntil && PT.today() <= S.deloadUntil;
+  const meso = () => (S.plan ? PT.mesoInfo(S.plan) : null);
+  const manualDeload = () => !!(S.deloadUntil && PT.today() <= S.deloadUntil);
+  const inDeload = () => manualDeload() || !!meso()?.deload;
+  const rirOf = (ex) => (manualDeload() ? ex.rir : PT.targetRir(ex, meso()));
+  const dateBR = (iso) => iso.split("-").reverse().join("/");
+  const EQ_LABEL = { gym: "Academia", db: "Halteres", bw: "Peso do corpo" };
+  function wuHtml(ex, load) {
+    const w = PT.warmupSets(ex, num(load));
+    return w.length ? `${ic("flame")}<span><b>Aquecimento:</b> ${w.map((x) => `${fmt(x.load)} kg × ${x.reps}`).join(" · ")} <i>(não contam como série)</i></span>` : "";
+  }
+  function refreshLoadExtras(ex, v) {
+    const span = $app.querySelector(`[data-tl="${CSS.escape(ex.id)}"]`);
+    if (span) span.innerHTML = techLoadText(ex, PT.techLoads(ex, num(v)));
+    const wu = $app.querySelector(`[data-wu="${CSS.escape(ex.id)}"]`);
+    if (wu) wu.innerHTML = wuHtml(ex, v);
+  }
+
+  // ---- trocar exercício ----
+  let swapId = null;
+  function openSwap(exId) {
+    const ex = findEx(exId); if (!ex) return;
+    swapId = exId;
+    const alts = PT.alternatives(S.plan, exId);
+    openSheet(`<div class="row between"><div><div class="eyebrow">${esc(ex.muscle)}</div><h2 style="margin:2px 0 0">Trocar exercício</h2></div>
+        <button class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+      <p class="small muted">No lugar de <b>${esc(ex.name)}</b>. Mesmo músculo e mesmo volume; a carga é reaproveitada se você já fez o exercício escolhido. Dá para voltar ao original a qualquer momento.</p>
+      ${alts.length ? alts.map((a) => `<button class="alt" data-swap-to="${a.pattern}" data-name="${esc(a.name)}">${demo(a.name, "thumb sm")}
+        <span class="alt-txt"><b>${esc(a.name)}</b><span>${a.type === "compound" ? "Composto" : "Isolado"} · ${EQ_LABEL[a.equip]}</span></span>${ic("swap")}</button>`).join("")
+        : `<p class="muted">Sem alternativas para este músculo com o seu equipamento.</p>`}`);
+  }
+  function doSwap(pattern, name) {
+    const old = swapId;
+    PT.swapExercise(S.plan, old, pattern, name, S.logs);
+    if (S.draft) delete S.draft.entries[old];
+    save(); closeDemo(); render();
+  }
+
+  // ---- editar histórico ----
+  function openLog(i) {
+    const l = S.logs[i]; if (!l) return;
+    openSheet(`<div class="row between"><div><div class="eyebrow">${esc(dateBR(l.date))}</div><h2 style="margin:2px 0 0">Editar ${esc(l.dayName)}</h2></div>
+        <button class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+      <label class="log-date">Data <input type="date" id="log-date" value="${esc(l.date)}"></label>
+      ${l.entries.map((e, k) => `<div class="log-ex"><b>${esc(e.name)}</b>
+        <div class="log-grid">
+          <label>Carga (kg)<input inputmode="decimal" data-lf="load" data-k="${k}" value="${esc(fmt(e.load || 0))}"></label>
+          <label>Reps (separe por vírgula)<input inputmode="text" data-lf="reps" data-k="${k}" value="${esc(e.reps.join(", "))}"></label>
+          <label>RIR<input inputmode="numeric" data-lf="rir" data-k="${k}" value="${e.rir ?? ""}" placeholder="—"></label>
+        </div></div>`).join("")}
+      <button class="btn" data-save-log="${i}" style="margin-top:14px">Salvar correção</button>
+      <button class="btn ghost danger-btn" data-del-log="${i}" style="margin-top:8px">Apagar este treino</button>
+      <p class="small muted center">Ao salvar, o app refaz a indicação de carga (subir, manter ou reduzir) com os números corrigidos.</p>`);
+  }
+  function saveLog(i) {
+    const l = S.logs[i], sheet = document.getElementById("sheet");
+    const val = (f, k) => sheet.querySelector(`[data-lf="${f}"][data-k="${k}"]`).value;
+    const upd = [];
+    for (let k = 0; k < l.entries.length; k++) {
+      const reps = val("reps", k).split(/[^0-9]+/).map(Number).filter((r) => r > 0);
+      if (!reps.length) return alert(`Informe as repetições de ${l.entries[k].name} (ex.: 10, 10, 9).`);
+      const rir = val("rir", k).trim();
+      upd.push({ load: num(val("load", k)), reps, rir: rir === "" ? null : Math.max(0, Math.min(5, Number(rir))) });
+    }
+    const date = document.getElementById("log-date").value;
+    if (date) l.date = date;
+    l.entries.forEach((e, k) => Object.assign(e, upd[k]));
+    S.logs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    for (const e of l.entries) PT.recomputeExercise(S.plan, S.logs, e.exId);
+    save(); closeDemo(); render();
+  }
+  function deleteLog(i) {
+    if (!confirm("Apagar este treino do histórico? A carga indicada volta ao que era antes dele.")) return;
+    const [l] = S.logs.splice(i, 1);
+    for (const e of l.entries) PT.recomputeExercise(S.plan, S.logs, e.exId, e.load);
+    lastResult = null;
+    save(); closeDemo(); render();
+  }
   const deloadSets = (n) => Math.max(1, Math.ceil(n / 2));
   const setsOf = (ex) => (inDeload() ? deloadSets(ex.sets) : ex.sets);
   const findEx = (id) => S.plan.days.flatMap((d) => d.exercises).find((e) => e.id === id);
@@ -256,7 +343,11 @@
     const chips = S.plan.days.map((d, i) =>
       `<button class="chip ${i === di ? "on" : ""}" data-day="${i}">${esc(d.name)}</button>`).join("");
 
+    const warmed = new Set();
+    const mi = meso();
     const cards = day.exercises.map((ex, idx) => {
+      const showWu = ex.type === "compound" && !warmed.has(ex.muscle);
+      if (ex.type === "compound") warmed.add(ex.muscle);
       const e = draft.entries[ex.id] || {};
       const sets = setsOf(ex);
       const loadVal = e.load ?? (ex.load ?? "");
@@ -283,10 +374,11 @@
           <button class="demo-btn" data-demo="${esc(ex.id)}" aria-label="Ver execução de ${esc(ex.name)}">${demo(ex.name, "thumb")}<span class="play">${ic("play")}</span></button>
           <div class="ex-title"><div class="eyebrow">${ex.superset ? esc(ex.superset) : idx + 1} · ${esc(ex.muscle)}</div><h3>${esc(ex.name)}</h3>
             ${useTech ? techTags(day, ex) : ""}</div>
+          <button class="icon-btn swap" data-swap="${esc(ex.id)}" aria-label="Trocar exercício">${ic("swap")}</button>
         </div>
         <div class="presc">
           <span>${ic("target")}${pyr ? `1 top ${ex.repMin}-${ex.repMax} + ${sets - 1} back-off` : `${sets} × ${ex.repMin}-${ex.repMax}`}</span>
-          <span>${ic("flame")}RIR ${ex.rir}</span>
+          <span>${ic("flame")}RIR ${rirOf(ex)}</span>
           <button class="presc-rest" data-rest="${ex.rest}" aria-label="Iniciar descanso">${ic("timer")}${mmss(ex.rest)}</button>
         </div>
         ${m?.grip ? `<button class="grip-line" data-demo="${esc(ex.id)}">${ic("hand")}<span><b>Pegada:</b> ${esc(firstSentence(m.grip.t))}</span><span class="more">Ver execução</span></button>` : ""}
@@ -297,6 +389,7 @@
           <div class="load-in"><input inputmode="decimal" data-load="${esc(ex.id)}" value="${esc(loadVal)}" placeholder="0" aria-label="Carga em kg"><em>kg</em></div>
           <button class="step" data-step="${esc(ex.id)}" data-d="1" aria-label="Aumentar carga">${ic("plus")}</button>
         </div>
+        ${showWu ? `<div class="wu" data-wu="${esc(ex.id)}">${wuHtml(ex, loadVal)}</div>` : ""}
         ${bwKg ? `<div class="bw small muted">Só com o peso do corpo você move ≈ <b>${bwKg} kg</b> (Ebben et al., 2011).</div>` : ""}
         ${useTech ? techHint(day, ex, loadVal) : ""}
         <div class="sets-table">
@@ -315,10 +408,12 @@
     $app.innerHTML = `
       ${head("Treino", dateStr)}
       <div class="chips">${chips}</div>
-      ${inDeload() ? `<div class="banner">Semana de deload até ${S.deloadUntil.split("-").reverse().join("/")}: metade das séries, mesmas cargas, sem técnicas avançadas.</div>` : ""}
+      ${manualDeload() ? `<div class="banner">Semana de deload até ${dateBR(S.deloadUntil)}: metade das séries, mesmas cargas, sem técnicas avançadas.</div>`
+        : mi?.deload ? `<div class="banner">Deload automático — fim do ciclo ${mi.cycle}: metade das séries, mesmas cargas, sem técnicas. Recuperar agora rende mais no próximo ciclo (Bell et al., 2023).</div>` : ""}
       <section class="hero">
         <div class="hero-main"><div><div class="hero-lbl">Treino de hoje</div><div class="hero-title">${esc(day.name)}</div>
-          <div class="hero-sub">${day.exercises.length} exercícios · ${totalSets} séries · ~${estMin} min</div></div>
+          <div class="hero-sub">${day.exercises.length} exercícios · ${totalSets} séries · ~${estMin} min</div>
+          ${mi && !manualDeload() ? `<div class="hero-pill">Ciclo ${mi.cycle} · semana ${mi.week}/${mi.total} · ${mi.phase}</div>` : ""}</div>
           <div class="ring" id="ring">${ringSvg(0, totalSets)}</div></div>
       </section>
       ${cards}
@@ -357,7 +452,7 @@
       const prev = PT.exerciseHistory(S.logs, ex.id).slice(-1)[0] || null;
       let dec;
       if (inDeload()) dec = { action: "manter", next: loadKg, msg: "Deload: carga mantida, sem progressão nesta semana." };
-      else dec = PT.progression(ex, loadKg, reps, rir, prev);
+      else dec = PT.progression({ ...ex, rir: rirOf(ex) }, loadKg, reps, rir, prev);
       ex.load = dec.next;
       const tech = inDeload() ? null : ex.technique;
       const extra = Number(e.extra) > 0 ? Number(e.extra) : null;
@@ -423,7 +518,8 @@
             <span class="load-tag">${ex.load == null ? `<button class="link" data-calc="${esc(ex.id)}">definir</button>` : ex.load ? fmt(ex.load) + " kg" : "corpo"}</span></div>
             <div class="meta">${ex.sets} × ${ex.repMin}-${ex.repMax} · RIR ${ex.rir} · ${mmss(ex.rest)}</div>
             ${techTags(d, ex)}
-            <label class="tech-sel">Técnica <select class="mini" data-tech="${esc(ex.id)}">${techOptions(ex)}</select></label></div></div>`).join("")}
+            <div class="row prog-actions"><label class="tech-sel">Técnica <select class="mini" data-tech="${esc(ex.id)}">${techOptions(ex)}</select></label>
+            <button class="link small" data-swap="${esc(ex.id)}">${ic("swap")} Trocar</button></div></div></div>`).join("")}
       </div>`).join("")}
       ${techExplainer()}
       <h2>Volume semanal por músculo</h2>
@@ -431,9 +527,21 @@
         <div class="row between small"><span>${esc(m)}</span><span class="muted">${fmt(v)} séries</span></div>
         <div class="bar"><i style="width:${Math.min(100, (v / 20) * 100)}%"></i><b style="left:50%"></b></div></div>`).join("")}
         <p class="ref">Linha tracejada = 10 séries. Conta 1 por série direta e 0,5 quando o músculo ajuda (ex.: tríceps no supino). Faixa com mais ganho: 10-20/semana (Schoenfeld et al., 2017; Pelland et al., 2024).</p></div>
-      <h2>Deload</h2>
-      <div class="card"><p class="small">Uma semana leve a cada 4-8 semanas, ou quando o desempenho cair, ajuda a recuperar e voltar a progredir (Bell et al., 2023).</p>
-        ${inDeload() ? `<button class="btn ghost" id="deload-off">Encerrar deload</button>` : `<button class="btn ghost" id="deload-on">Iniciar semana de deload</button>`}</div>`;
+      ${mesoCard()}`;
+  }
+
+  function mesoCard() {
+    const mi = meso(); if (!mi) return "";
+    const lbl = (w) => (w === mi.total ? "Deload" : w === 1 ? "Adapt." : w === mi.acc ? "Pico" : "Acúm.");
+    const rir = (w) => (w === mi.total ? "3-4" : w === 1 ? "+1" : w === mi.acc ? "−1" : "alvo");
+    return `<h2>Ciclo de treino</h2><div class="card">
+      <div class="meso" style="grid-template-columns:repeat(${mi.total},1fr)">${Array.from({ length: mi.total }, (_, k) => k + 1).map((w) =>
+        `<div class="mw ${w === mi.week && !manualDeload() ? "on" : ""} ${w === mi.total ? "dl" : ""}"><b>${w === mi.total ? "D" : w}</b><span>${lbl(w)}</span><em>RIR ${rir(w)}</em></div>`).join("")}</div>
+      <p class="small">Blocos de ${mi.acc} semanas com esforço crescente — a cada semana sobram menos repetições (RIR) — seguidos de 1 semana de <b>deload automático</b>: metade das séries, mesma carga. Depois o ciclo recomeça a partir das cargas novas.</p>
+      <p class="ref">Zourdos et al. (2016); Helms et al. (2016); Bell et al. (2023), Sports Med Open</p>
+      ${manualDeload() ? `<button class="btn ghost" id="deload-off" style="margin-top:10px">Encerrar deload</button>`
+        : mi.deload ? `<button class="btn ghost" id="meso-reset" style="margin-top:10px">Pular deload e começar novo ciclo</button>`
+        : `<button class="btn ghost" id="deload-on" style="margin-top:10px">Antecipar deload (estou cansado)</button>`}</div>`;
   }
 
   function techOptions(ex) {
@@ -471,6 +579,10 @@
       <div class="card fb good"><h3>${ic("check")} O que foi bem</h3>${list(fb.good)}</div>
       <div class="card fb bad"><h3>${ic("alert")} O que atrapalha</h3>${list(fb.bad)}</div>
       <div class="card fb todo"><h3>${ic("target")} Para esta semana</h3>${list(fb.todo)}</div>
+      <h2>Histórico</h2>
+      ${S.logs.length ? `<div class="card list">${S.logs.map((l, i) => [l, i]).reverse().slice(0, 30).map(([l, i]) => `<div class="hist">
+        <div><b>${esc(l.dayName)}</b><div class="meta">${esc(dateBR(l.date))} · ${l.entries.length} exercícios · ${l.entries.reduce((a, e) => a + e.reps.length, 0)} séries</div></div>
+        <button class="btn small ghost" data-log="${i}">Editar</button></div>`).join("")}</div>` : `<p class="muted small">Nenhum treino registrado ainda.</p>`}
       <h2>Evolução por exercício</h2>
       ${exs.length ? exs.map((ex) => {
         const h = PT.exerciseHistory(S.logs, ex.id);
@@ -653,6 +765,8 @@
     if (t.dataset.check) return toggleSet(t);
     if (t.dataset.rest) return startTimer(Number(t.dataset.rest));
     if (t.dataset.demo) { const ex = findEx(t.dataset.demo); if (ex) return openDemo(ex); }
+    if (t.dataset.swap) return openSwap(t.dataset.swap);
+    if (t.dataset.log != null) return openLog(Number(t.dataset.log));
     if (t.dataset.calc) return calcLoad(t.dataset.calc);
     if (t.dataset.step) {
       const ex = findEx(t.dataset.step), e = entryOf(ex.id);
@@ -660,8 +774,7 @@
       const v = Math.max(0, Math.round((num(e.load ?? ex.load) + inc * Number(t.dataset.d)) * 10) / 10);
       e.load = String(v); save();
       const input = $app.querySelector(`[data-load="${CSS.escape(ex.id)}"]`); input.value = v;
-      const span = $app.querySelector(`[data-tl="${CSS.escape(ex.id)}"]`);
-      if (span) span.innerHTML = techLoadText(ex, PT.techLoads(ex, v));
+      refreshLoadExtras(ex, v);
       return;
     }
     if (t.dataset.rir != null) {
@@ -673,7 +786,13 @@
     switch (t.id) {
       case "finish": return finishWorkout();
       case "done": lastResult = null; return render();
-      case "deload-on": S.deloadUntil = PT.addDays(PT.today(), 6); S.deloads.push(PT.today()); save(); return render();
+      case "deload-on":
+        if (!confirm("Começar uma semana de deload agora? O próximo ciclo começa logo depois dela.")) return;
+        S.deloadUntil = PT.addDays(PT.today(), 6); S.deloads.push(PT.today());
+        S.plan.meso = { start: PT.addDays(PT.today(), 7) }; save(); return render();
+      case "meso-reset":
+        if (!confirm("Pular o deload e começar um novo ciclo hoje? Só recomendado se você está se sentindo bem recuperado.")) return;
+        S.plan.meso = { start: PT.today() }; save(); return render();
       case "deload-off": S.deloadUntil = null; save(); return render();
       case "export": return exportData();
       case "wipe":
@@ -699,9 +818,8 @@
     if (el.dataset.set != null) e.reps[Number(el.dataset.set)] = el.value === "" ? null : Number(el.value);
     else if (el.dataset.load != null) {
       e.load = el.value;
-      const span = $app.querySelector(`[data-tl="${CSS.escape(id)}"]`);
       const ex = findEx(id);
-      if (span && ex) span.innerHTML = techLoadText(ex, PT.techLoads(ex, num(el.value)));
+      if (ex) refreshLoadExtras(ex, el.value);
     }
     else if (el.dataset.extra != null) e.extra = el.value;
     save();
