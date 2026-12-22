@@ -1,4 +1,23 @@
-# Personal Trainer no Telegram 🏋️
+# Personal Trainer 🏋️
+
+## App gratuito para iPhone (só treino) — `docs/`
+
+Um app web que você instala na tela de início do iPhone. Ele **não usa nenhuma API paga** e funciona offline. Os dados ficam no próprio aparelho.
+
+- Monta o programa a partir do objetivo, da experiência, dos dias por semana, do tempo por treino e do local de treino.
+- Cada exercício tem séries, faixa de repetições, RIR, descanso, carga e método de carga. A carga inicial é calculada a partir de uma série de teste (Epley).
+- Você registra o treino e ele diz se é para **subir, manter ou reduzir a carga** (dupla progressão + RIR).
+- Tem cronômetro de descanso, gráfico do 1RM estimado e semana de deload.
+- O feedback semanal aponta treinos faltando, exercícios estagnados e fadiga acumulada.
+- Backup e restauração em arquivo.
+
+**Instalar:** abra o link do GitHub Pages no **Safari** → botão Compartilhar → **Adicionar à Tela de Início**.
+
+Testes da lógica: `node --test tests/logic.test.js`
+
+---
+
+# Bot do Telegram (versão com IA, usa API paga)
 
 Um bot de Telegram que funciona como personal trainer e coach de nutrição. Ele usa o Claude (API da Anthropic) e se baseia em estudos científicos.
 

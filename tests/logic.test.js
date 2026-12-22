@@ -1,0 +1,57 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const PT = require("../docs/logic.js");
+
+test("gera divisões para 2 a 6 dias, cada músculo grande ≥2x/semana", () => {
+  for (const days of [2, 3, 4, 5, 6]) {
+    const plan = PT.generatePlan({ goal: "hipertrofia", experience: "intermediario", days, equipment: "gym", minutes: 90 });
+    assert.strictEqual(plan.days.length, days);
+    const freq = {};
+    for (const d of plan.days) for (const m of new Set(d.exercises.map((e) => e.muscle))) freq[m] = (freq[m] || 0) + 1;
+    for (const m of ["Peito", "Costas", "Quadríceps", "Posteriores/Glúteos"]) assert.ok(freq[m] >= 2, `${m} em ${days} dias`);
+  }
+});
+
+test("volume semanal na faixa de 10-20 séries nos músculos grandes (intermediário, 4x)", () => {
+  const v = PT.weeklyVolume(PT.generatePlan({ goal: "hipertrofia", experience: "intermediario", days: 4, equipment: "gym", minutes: 90 }));
+  for (const m of ["Peito", "Costas", "Quadríceps"]) assert.ok(v[m] >= 9 && v[m] <= 20, `${m}=${v[m]}`);
+});
+
+test("limita exercícios pelo tempo e usa equipamento", () => {
+  const p = PT.generatePlan({ goal: "forca", experience: "iniciante", days: 3, equipment: "db", minutes: 45 });
+  assert.strictEqual(p.days[0].exercises.length, 5);
+  assert.strictEqual(p.days[0].exercises[0].name, "Agachamento goblet");
+  assert.deepStrictEqual([p.days[0].exercises[0].repMin, p.days[0].exercises[0].repMax], [3, 5]);
+});
+
+const squat = { repMin: 6, repMax: 10, rir: 2, lower: true, step: 1 };
+const curl = { repMin: 10, repMax: 15, rir: 1, lower: false, step: 1 };
+
+test("progressão: sobe 5% em composto de perna", () => {
+  const d = PT.progression(squat, 100, [10, 10, 10], 2, null);
+  assert.strictEqual(d.action, "aumentar"); assert.strictEqual(d.next, 105);
+});
+test("progressão: incremento mínimo de 1 kg em isolador", () => {
+  const d = PT.progression(curl, 12, [15, 15], 1, null);
+  assert.strictEqual(d.next, 13);
+});
+test("progressão: mantém se bateu o topo perto da falha", () => {
+  assert.strictEqual(PT.progression(squat, 100, [10, 10, 10], 0, null).action, "manter");
+});
+test("progressão: reduz após 2 sessões abaixo do mínimo", () => {
+  const d = PT.progression(squat, 100, [5, 4, 4], 0, { load: 100, reps: [5, 5, 4] });
+  assert.strictEqual(d.action, "reduzir"); assert.ok(d.next < 100);
+});
+test("carga inicial pelo teste (Epley)", () => {
+  assert.strictEqual(PT.startingLoad(60, 10, 8, 2), 60);
+});
+
+test("feedback aponta treinos faltando e estagnação", () => {
+  const plan = PT.generatePlan({ goal: "hipertrofia", experience: "iniciante", days: 3, equipment: "gym", minutes: 60 });
+  plan.createdAt = "2026-10-01";
+  const ex = plan.days[0].exercises[0];
+  const mk = (date) => ({ date, entries: [{ exId: ex.id, name: ex.name, load: 80, reps: [8, 8, 7], rir: 1, decision: "manter" }] });
+  const fb = PT.weeklyFeedback({ plan, logs: [mk("2026-12-01"), mk("2026-12-08"), mk("2026-12-15")] }, "2026-12-16");
+  assert.ok(fb.bad.some((b) => b.includes("Fez 1 de 3")));
+  assert.ok(fb.bad.some((b) => b.includes("Estagnado") && b.includes(ex.name)));
+});
