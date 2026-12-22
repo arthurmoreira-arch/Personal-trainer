@@ -42,7 +42,7 @@
   }
   const BLANK = () => ({ plan: null, logs: [], deloads: [], deloadUntil: null, draft: null });
   let S = Object.assign(BLANK(), load());
-  if (S.plan && !S.plan.techVersion) { PT.assignTechniques(S.plan); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+  if (S.plan && (S.plan.techVersion || 0) < 2) { PT.assignTechniques(S.plan); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
   if (S.plan && !S.plan.meso) { S.plan.meso = { start: PT.today() }; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert("Não consegui salvar no aparelho: " + e.message); }
@@ -69,23 +69,32 @@
     const other = ex.superset[0] + (ex.superset[1] === "1" ? "2" : "1");
     return day.exercises.find((e) => e.superset === other) || null;
   }
-  function techTags(day, ex) {
+  const EV = { forte: "evidência forte", moderada: "evidência moderada", fraca: "evidência limitada" };
+  const TECH_EXTRA = { dropset: "Reps no drop", restpause: "Reps extras (rest-pause)", parcial: "Meias-reps no fim" };
+  const TECH_SHORT = { dropset: "drop", restpause: "rest-pause", parcial: "parciais" };
+  function techTags(day, ex, tech) {
     const tags = [];
-    if (ex.technique) tags.push(`<span class="tag tech">${T[ex.technique].icon} ${esc(T[ex.technique].name)}</span>`);
+    tech = tech === undefined ? ex.technique : tech;
+    if (tech) tags.push(`<span class="tag tech">${T[tech].icon} ${esc(T[tech].name)}</span>`);
     if (ex.superset) tags.push(`<span class="tag tech">🔁 Superset ${esc(ex.superset)}</span>`);
     return tags.length ? `<div class="tags">${tags.join("")}</div>` : "";
   }
   function techLoadText(ex, l) {
     if (l.drop) return ` <b>Drop: ~${fmt(l.drop)} kg.</b>`;
+    if (l.cluster) return ` <b>Blocos: ${l.cluster}, 20-30 s entre eles.</b>`;
     if (l.backoff) return ` <b>Back-off: ~${fmt(l.backoff)} kg × ${ex.repMin + 2}-${ex.repMax + 2}.</b>`;
     return "";
   }
-  function techHint(day, ex, load) {
+  function techHint(day, ex, load, tech) {
     const out = [];
-    if (ex.technique) {
-      const l = PT.techLoads(ex, num(load));
-      const why = ex.techReason === "estagnação" ? " <i>(adicionado porque o exercício estagnou)</i>" : "";
-      out.push(`<div class="hint">${T[ex.technique].icon} ${esc(T[ex.technique].how)}<span data-tl="${esc(ex.id)}">${techLoadText(ex, l)}</span>${why}</div>`);
+    if (tech) {
+      const l = PT.techLoads(ex, num(load), tech);
+      const why = tech !== ex.technique ? "Semana de pico do ciclo: as séries pesadas viram cluster para manter a qualidade das reps."
+        : ex.techReason === "manual" ? "Escolhida por você." : ex.techWhy || "";
+      out.push(`<div class="hint tech-hint">${T[tech].icon} <b>${esc(T[tech].name)}</b> <span class="ev ev-${T[tech].ev}">${EV[T[tech].ev]}</span><br>${esc(T[tech].how)}<span data-tl="${esc(ex.id)}">${techLoadText(ex, l)}</span>
+        ${why ? `<div class="why"><b>Por que aqui:</b> ${esc(why)}</div>` : ""}</div>`);
+    } else if (ex.technique && !inDeload() && meso()?.phase === "Adaptação" && T[ex.technique]?.intens) {
+      out.push(`<div class="hint muted small">${T[ex.technique].icon} ${esc(T[ex.technique].name)} volta na semana 2 — na adaptação do ciclo o foco é técnica e menos fadiga.</div>`);
     }
     const partner = partnerOf(day, ex);
     if (partner && ex.superset.endsWith("1")) {
@@ -356,7 +365,8 @@
       const sets = setsOf(ex);
       const loadVal = e.load ?? (ex.load ?? "");
       const useTech = !inDeload();
-      const pyr = useTech && ex.technique === "piramide";
+      const tech = useTech ? PT.activeTech(ex, manualDeload() ? null : meso()) : null;
+      const pyr = tech === "piramide";
       const last = PT.exerciseHistory(S.logs, ex.id).slice(-1)[0];
       const m = MD.media(ex.name);
       const bwKg = PT.bodyweightLoad(ex.name, wkg);
@@ -377,7 +387,7 @@
         <div class="ex-top">
           <button class="demo-btn" data-demo="${esc(ex.id)}" aria-label="Ver execução de ${esc(ex.name)}">${demo(ex.name, "thumb")}<span class="play">${ic("play")}</span></button>
           <div class="ex-title"><div class="eyebrow">${ex.superset ? esc(ex.superset) : idx + 1} · ${esc(ex.muscle)}</div><h3>${esc(ex.name)}</h3>
-            ${useTech ? techTags(day, ex) : ""}</div>
+            ${useTech ? techTags(day, ex, tech) : ""}</div>
           <button class="icon-btn swap" data-swap="${esc(ex.id)}" aria-label="Trocar exercício">${ic("swap")}</button>
         </div>
         <div class="presc">
@@ -395,12 +405,12 @@
         </div>
         ${showWu ? `<div class="wu" data-wu="${esc(ex.id)}">${wuHtml(ex, loadVal)}</div>` : ""}
         ${bwKg ? `<div class="bw small muted">Só com o peso do corpo você move ≈ <b>${bwKg} kg</b> (Ebben et al., 2011).</div>` : ""}
-        ${useTech ? techHint(day, ex, loadVal) : ""}
+        ${useTech ? techHint(day, ex, loadVal, tech) : ""}
         <div class="sets-table">
           <div class="set-head"><span>Série</span><span>Anterior</span><span>Reps</span><span></span></div>${rows}
         </div>
-        ${useTech && (ex.technique === "dropset" || ex.technique === "restpause") ? `
-          <div class="extra-row"><span class="small">${ex.technique === "dropset" ? "Reps no drop" : "Reps extras (rest-pause)"}</span>
+        ${TECH_EXTRA[tech] ? `
+          <div class="extra-row"><span class="small">${TECH_EXTRA[tech]}</span>
           <input inputmode="numeric" pattern="[0-9]*" data-extra="${esc(ex.id)}" value="${esc(e.extra ?? "")}" placeholder="+reps"></div>` : ""}
         <div class="rir-row"><span class="small">Reps que sobraram na última série</span><div class="rir-seg">${rir}</div></div>
       </article>`;
@@ -456,9 +466,9 @@
       const prev = PT.exerciseHistory(S.logs, ex.id).slice(-1)[0] || null;
       let dec;
       if (inDeload()) dec = { action: "manter", next: loadKg, msg: "Deload: carga mantida, sem progressão nesta semana." };
-      else dec = PT.progression({ ...ex, rir: rirOf(ex) }, loadKg, reps, rir, prev);
+      const tech = inDeload() ? null : PT.activeTech(ex, manualDeload() ? null : meso());
+      if (!inDeload()) dec = PT.progression({ ...ex, technique: tech, rir: rirOf(ex) }, loadKg, reps, rir, prev);
       ex.load = dec.next;
-      const tech = inDeload() ? null : ex.technique;
       const extra = Number(e.extra) > 0 ? Number(e.extra) : null;
       const eff = !loadKg ? PT.bodyweightLoad(ex.name, wkg) : null;
       const entry = { exId: ex.id, name: ex.name, load: loadKg, reps, rir, decision: dec.action, next: dec.next, msg: dec.msg, tech, extra };
@@ -491,7 +501,7 @@
       <h2>Próximo treino</h2>
       ${r.entries.map((e) => `<div class="card result ${e.decision}">
         <div class="row between"><h3>${esc(e.name)}</h3><span class="badge ${e.decision}">${ic(icon[e.decision])}${word[e.decision]}</span></div>
-        <div class="meta">${e.load ? fmt(e.load) + " kg" : "corpo"} × ${e.reps.join(", ")}${e.extra ? ` + ${e.extra} (${e.tech === "dropset" ? "drop" : "rest-pause"})` : ""}${e.rir != null ? ` · RIR ${e.rir}` : ""}</div>
+        <div class="meta">${e.load ? fmt(e.load) + " kg" : "corpo"} × ${e.reps.join(", ")}${e.extra ? ` + ${e.extra} (${TECH_SHORT[e.tech] || "extra"})` : ""}${e.rir != null ? ` · RIR ${e.rir}` : ""}</div>
         <div class="msg">${esc(e.msg)}</div>
         ${e.note ? `<div class="hint">${esc(e.note)}</div>` : ""}</div>`).join("")}
       <button class="btn" id="done" style="margin-top:14px">Concluir</button>`;
@@ -522,6 +532,7 @@
             <span class="load-tag">${ex.load == null ? `<button class="link" data-calc="${esc(ex.id)}">definir</button>` : ex.load ? fmt(ex.load) + " kg" : "corpo"}</span></div>
             <div class="meta">${ex.sets} × ${ex.repMin}-${ex.repMax} · RIR ${ex.rir} · ${mmss(ex.rest)}</div>
             ${techTags(d, ex)}
+            ${ex.technique && ex.techWhy && ex.techReason !== "manual" ? `<p class="why-sm">${esc(ex.techWhy)}</p>` : ""}
             <div class="row prog-actions"><label class="tech-sel">Técnica <select class="mini" data-tech="${esc(ex.id)}">${techOptions(ex)}</select></label>
             <button class="link small" data-swap="${esc(ex.id)}">${ic("swap")} Trocar</button></div></div></div>`).join("")}
       </div>`).join("")}
@@ -549,19 +560,25 @@
   }
 
   function techOptions(ex) {
-    const opts = [["", "Normal"], ["dropset", "Drop-set"], ["restpause", "Rest-pause"]];
-    if (ex.type === "compound") opts.push(["piramide", "Pirâmide"]);
+    const opts = [["", "Normal"], ...PT.techOptionsFor(ex).map((k) => [k, T[k].name])];
     const cur = ex.technique || "";
-    return opts.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}${v && v === cur && ex.techReason !== "manual" ? " (auto)" : ""}</option>`).join("");
+    return opts.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}${v && v === cur && ex.techReason !== "manual" ? " (auto)" : ""}</option>`).join("");
   }
   function techExplainer() {
-    const used = new Set();
-    for (const d of S.plan.days) for (const e of d.exercises) { if (e.technique) used.add(e.technique); if (e.superset) used.add("superset"); }
-    if (!used.size) return `<h2>Técnicas avançadas</h2><div class="card"><p class="small">Seu programa usa só séries normais — é o ideal para o seu perfil agora. ` +
-      `O app adiciona técnicas sozinho quando fizer sentido (ex.: drop-set num exercício que estagnar). Você também pode escolher manualmente em cada exercício.</p></div>`;
-    return `<h2>Técnicas avançadas</h2><div class="card">${[...used].map((k) =>
-      `<p><b>${T[k].icon} ${esc(T[k].name)}</b></p><p class="small">${esc(T[k].how)}</p><p class="ref">${esc(T[k].why)}</p>`).join("<hr>")}
-      <p class="ref" style="margin-top:10px">Com o mesmo volume, nenhuma técnica supera as séries normais; elas servem para ganhar tempo ou dar um estímulo extra (Krzysztofik et al., 2019).</p></div>`;
+    const used = new Map();
+    for (const d of S.plan.days) for (const e of d.exercises) {
+      if (e.technique) { if (!used.has(e.technique)) used.set(e.technique, []); used.get(e.technique).push(e.name); }
+      if (e.superset) { if (!used.has("superset")) used.set("superset", []); used.get("superset").push(e.name); }
+    }
+    if (used.has("piramide")) used.set("cluster", ["semanas de pico, no lugar do top set"]);
+    const exp = S.plan.profile.experience;
+    const intro = `<p class="small">Cada técnica só entra onde os estudos mostram benefício para aquele exercício e para o seu perfil. Com o mesmo volume, nenhuma técnica gera mais músculo que séries normais (Angleri et al., 2017; Krzysztofik et al., 2019); elas servem para <b>economizar tempo</b>, <b>dar estímulo extra a um músculo atrasado</b>, <b>treinar a força máxima</b> ou <b>progredir sem carga extra</b>.</p>
+      <p class="small">${exp === "iniciante" ? "Como iniciante, você ainda progride só com séries normais, que geram menos fadiga e deixam aprender a técnica (ACSM, 2009). Técnicas de intensidade entram quando você virar intermediário." : `No seu nível: até ${exp === "avancado" ? "2 técnicas" : "1 técnica"} de intensidade por treino, em músculos diferentes. Elas saem na semana de adaptação e no deload, para controlar a fadiga.`}</p>`;
+    const cards = [...used].map(([k, names]) => `<div class="tech-card"><p><b>${T[k].icon} ${esc(T[k].name)}</b> <span class="ev ev-${T[k].ev}">${EV[T[k].ev]}</span></p>
+      <p class="small"><b>Onde:</b> ${esc([...new Set(names)].join(", "))}</p><p class="small">${esc(T[k].how)}</p><p class="ref">${esc(T[k].why)}</p></div>`).join("");
+    return `<h2>Técnicas avançadas</h2><div class="card">${intro}${cards ? `<hr>${cards}` : ""}
+      <details style="margin-top:10px"><summary class="small"><b>Técnicas que o app não usa, e por quê</b></summary>
+      <ul class="refs">${PT.EXCLUDED.map(([n, w]) => `<li><b>${esc(n)}:</b> ${esc(w)}</li>`).join("")}</ul></details></div>`;
   }
 
   // ---- Progresso ----
@@ -833,7 +850,7 @@
     if (ev.target.dataset.tech != null) {
       const id = ev.target.dataset.tech;
       for (const d of S.plan.days) for (const ex of d.exercises) if (ex.id === id) {
-        ex.technique = ev.target.value || null; ex.techReason = "manual";
+        ex.technique = ev.target.value || null; ex.techReason = ex.technique ? "manual" : null; ex.techWhy = null;
       }
       save(); return render();
     }

@@ -287,6 +287,13 @@ body.noscroll { overflow: hidden; }
 
 /* listas, programa, progresso */
 .card.list { padding: 6px 16px; }
+.ev { display: inline-block; font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 999px; vertical-align: 1px; }
+.ev-forte { background: var(--up-soft); color: var(--up); }
+.ev-moderada { background: var(--hold-soft); color: var(--hold); }
+.ev-fraca { background: var(--chip); color: var(--muted); }
+.tech-hint .why { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); }
+.why-sm { font-size: 12.5px; color: var(--muted); margin: 4px 0 0; }
+.tech-card + .tech-card { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .ex-top .icon-btn.swap { align-self: flex-start; }
 .icon-btn.swap .ic { width: 18px; height: 18px; color: var(--muted); }
 .wu { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 14px; padding: 9px 12px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); }
@@ -298,7 +305,10 @@ body.noscroll { overflow: hidden; }
 .alt > .ic { color: var(--accent); }
 .alt-txt { flex: 1; min-width: 0; } .alt-txt b { display: block; } .alt-txt span { font-size: 13px; color: var(--muted); }
 .prog-actions { justify-content: space-between; margin-top: 8px; }
-.prog-actions .tech-sel { margin-top: 0; }
+.prog-actions { flex-wrap: wrap; gap: 8px; }
+.prog-actions .tech-sel { margin-top: 0; display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.prog-actions .tech-sel select { min-width: 0; max-width: 100%; flex: 1 1 auto; text-overflow: ellipsis; }
+.prog-body { min-width: 0; }
 .prog-actions .link { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
 .prog-actions .link .ic { width: 16px; height: 16px; }
 .hist { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -403,10 +413,10 @@ nav.tabs button.on { color: var(--accent); }
   <button data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0115 0"/></svg>Perfil</button>
 </nav>
 <div id="sheet" class="sheet"></div>
-<script>window.APP_VERSION = "9";</script>
-<script src="logic.js?v=9"></script>
-<script src="media.js?v=9"></script>
-<script src="setup.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script>window.APP_VERSION = "10";</script>
+<script src="logic.js?v=10"></script>
+<script src="media.js?v=10"></script>
+<script src="setup.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

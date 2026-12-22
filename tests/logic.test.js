@@ -76,14 +76,53 @@ const techs = (p) => p.days.flatMap((d) => d.exercises).filter((e) => e.techniqu
 test("iniciante não recebe drop-set/rest-pause", () => {
   assert.strictEqual(techs(plan({ experience: "iniciante" })).length, 0);
 });
-test("intermediário em hipertrofia: 1 drop-set por treino, só em isolador", () => {
-  const p = plan({});
-  for (const d of p.days) {
-    const t = d.exercises.filter((e) => e.technique);
-    assert.ok(t.length <= 1);
-    t.forEach((e) => { assert.strictEqual(e.type, "isolation"); assert.strictEqual(e.technique, "dropset"); });
+test("técnicas de intensidade: no máximo 1 (intermediário) ou 2 (avançado) por treino, em músculos diferentes", () => {
+  for (const [experience, max] of [["intermediario", 1], ["avancado", 2]]) for (const days of [3, 4, 5]) for (const equipment of ["gym", "db"]) {
+    const p = PT.generatePlan({ goal: "hipertrofia", experience, days, equipment, minutes: 75 });
+    for (const d of p.days) {
+      const it = d.exercises.filter((e) => e.technique && PT.TECHNIQUES[e.technique].intens);
+      assert.ok(it.length <= max, `${experience} ${d.name}: ${it.length}`);
+      assert.strictEqual(new Set(it.map((e) => e.muscle)).size, it.length);
+      for (const e of it) assert.ok(e.techWhy && e.techWhy.length > 20, "cada técnica tem um motivo");
+    }
   }
 });
+test("nunca usa drop-set, rest-pause ou parciais em compostos livres de barra ou de perna", () => {
+  for (const goal of ["hipertrofia", "forca", "emagrecimento"]) for (const experience of ["intermediario", "avancado"]) for (const days of [3, 4, 5, 6]) {
+    const p = PT.generatePlan({ goal, experience, days, equipment: "gym", minutes: 90 });
+    for (const d of p.days) for (const e of d.exercises) if (e.technique && PT.TECHNIQUES[e.technique].intens) {
+      assert.ok(!(e.type === "compound" && (/barra/i.test(e.name) || (e.lower && !/leg press|hack|máquina/i.test(e.name)))), `${e.name}: ${e.technique}`);
+    }
+  }
+});
+test("iniciante só com séries normais; panturrilha recebe parciais no alongamento", () => {
+  const ini = PT.generatePlan({ goal: "hipertrofia", experience: "iniciante", days: 4, equipment: "gym", minutes: 75 });
+  assert.ok(ini.days.every((d) => d.exercises.every((e) => !e.technique)));
+  const adv = PT.generatePlan({ goal: "hipertrofia", experience: "avancado", days: 4, equipment: "gym", minutes: 75 });
+  const calves = adv.days.flatMap((d) => d.exercises).filter((e) => e.muscle === "Panturrilhas" && e.technique);
+  assert.ok(calves.length && calves.every((e) => e.technique === "parcial"));
+});
+test("técnica muda com a semana do ciclo: sai na adaptação, top set vira cluster no pico", () => {
+  const p = PT.generatePlan({ goal: "forca", experience: "avancado", days: 4, equipment: "gym", minutes: 75 });
+  const main = p.days[0].exercises[0], intens = p.days.flatMap((d) => d.exercises).find((e) => e.technique && PT.TECHNIQUES[e.technique].intens);
+  assert.strictEqual(PT.activeTech(main, { phase: "Pico" }), "cluster");
+  assert.strictEqual(PT.activeTech(main, { phase: "Acumulação" }), "piramide");
+  assert.strictEqual(PT.activeTech(intens, { phase: "Adaptação" }), null);
+  assert.strictEqual(PT.activeTech(intens, { deload: true }), null);
+  assert.ok(PT.techLoads(main, 100, "cluster").cluster);
+});
+test("peso do corpo: descida lenta nos exercícios sem como pôr carga", () => {
+  const p = PT.generatePlan({ goal: "hipertrofia", experience: "iniciante", days: 3, equipment: "bw", minutes: 60 });
+  assert.ok(p.days.flatMap((d) => d.exercises).some((e) => e.technique === "cadencia" && /Flexão/.test(e.name)));
+});
+test("superset desfeito devolve o descanso original", () => {
+  const p = PT.generatePlan({ goal: "hipertrofia", experience: "intermediario", days: 3, equipment: "gym", minutes: 45 });
+  const ss = p.days[0].exercises.find((e) => e.superset && e.superset.endsWith("1"));
+  assert.strictEqual(ss.rest, 30);
+  p.profile.minutes = 90; PT.assignTechniques(p);
+  assert.ok(ss.rest > 30 && !ss.superset);
+});
+
 test("treino curto: rest-pause e supersets só entre antagonistas, nunca em compostos de perna", () => {
   const p = plan({ minutes: 45 });
   const all = p.days.flatMap((d) => d.exercises);
