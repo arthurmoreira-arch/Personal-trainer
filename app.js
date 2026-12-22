@@ -20,6 +20,38 @@
   let lastResult = null;
 
   const T = PT.TECHNIQUES;
+  const MD = window.MEDIA;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function demo(name, cls) {
+    const m = MD.media(name);
+    if (!m) return `<div class="demo ${cls} none"></div>`;
+    return `<div class="demo ${cls}${reduceMotion ? " still" : ""}" role="img" aria-label="Demonstração: ${esc(name)}">
+      <img src="ex/${m.img}-0.jpg" alt="" loading="lazy" decoding="async"><img src="ex/${m.img}-1.jpg" alt="" loading="lazy" decoding="async"></div>`;
+  }
+  function openDemo(name, ex) {
+    const m = MD.media(name);
+    const sheet = document.getElementById("sheet");
+    sheet.innerHTML = `<div class="sheet-card" role="dialog" aria-modal="true" aria-label="${esc(name)}">
+      <div class="grab"></div>
+      <div class="row between"><h2 style="margin:0">${esc(name)}</h2><button class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+      ${ex ? `<p class="muted small">${esc(ex.muscle)} · ${ex.sets} × ${ex.repMin}-${ex.repMax} · RIR ${ex.rir}</p>` : ""}
+      ${demo(name, "big")}
+      <div class="phases"><span>Início</span><span>Fim</span></div>
+      ${m ? `<h3 style="margin-top:14px">Como fazer</h3><ol class="cues">${m.cues.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
+      <p class="small muted">Cadência: 1-2 s na subida, 2-3 s na descida controlada, amplitude completa.</p>
+      <a class="btn" href="${MD.videoUrl(name)}" target="_blank" rel="noopener">▶ Ver vídeos no YouTube</a>
+    </div>`;
+    sheet.classList.add("show");
+    document.body.classList.add("noscroll");
+  }
+  function closeDemo() {
+    const sheet = document.getElementById("sheet");
+    sheet.classList.remove("show"); sheet.innerHTML = ""; document.body.classList.remove("noscroll");
+  }
+  document.getElementById("sheet").addEventListener("click", (ev) => {
+    if (ev.target.id === "sheet" || ev.target.closest("[data-close]")) closeDemo();
+  });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeDemo(); });
   function partnerOf(day, ex) {
     if (!ex.superset) return null;
     const other = ex.superset[0] + (ex.superset[1] === "1" ? "2" : "1");
@@ -84,7 +116,7 @@
     const chips = S.plan.days.map((d, i) =>
       `<button class="chip ${i === di ? "on" : ""}" data-day="${i}">${esc(d.name)}</button>`).join("");
 
-    const cards = day.exercises.map((ex) => {
+    const cards = day.exercises.map((ex, idx) => {
       const e = draft.entries[ex.id] || {};
       const sets = inDeload() ? deloadSets(ex.sets) : ex.sets;
       const loadVal = e.load ?? (ex.load ?? "");
@@ -96,8 +128,14 @@
       const rirOpts = ["", 0, 1, 2, 3, 4].map((v) =>
         `<option value="${v}" ${String(e.rir ?? "") === String(v) ? "selected" : ""}>${v === "" ? "—" : v === 4 ? "4+" : v}</option>`).join("");
       const last = PT.exerciseHistory(S.logs, ex.id).slice(-1)[0];
-      return `<div class="card">
-        <div class="ex-head"><div><h3>${esc(ex.name)}</h3>
+      const done = (e.reps || []).filter((r) => Number(r) > 0).length;
+      return `<div class="card ex ${done >= sets ? "complete" : ""}">
+        <div class="ex-top">
+          <button class="demo-btn" data-demo="${esc(ex.id)}" aria-label="Ver execução de ${esc(ex.name)}">${demo(ex.name, "thumb")}<span class="play">▶</span></button>
+          <div class="ex-title"><div class="eyebrow">${ex.superset ? esc(ex.superset) : idx + 1} · ${esc(ex.muscle)}</div><h3>${esc(ex.name)}</h3>
+          <button class="link small" data-demo="${esc(ex.id)}">Ver execução</button></div>
+        </div>
+        <div class="ex-head"><div>
           <div class="meta">${pyr ? `1 top set ${ex.repMin}-${ex.repMax} + ${sets - 1} back-off` : `${sets} × ${ex.repMin}-${ex.repMax}`} · RIR ${ex.rir} · descanso ${mmss(ex.rest)}</div>
           ${useTech ? techTags(day, ex) : ""}</div>
           <button class="btn small ghost" data-rest="${ex.rest}" aria-label="Iniciar descanso">⏱ ${mmss(ex.rest)}</button></div>
@@ -116,8 +154,20 @@
       </div>`;
     }).join("");
 
+    const totalSets = day.exercises.reduce((a, ex) => a + (inDeload() ? deloadSets(ex.sets) : ex.sets), 0);
+    const estMin = Math.round(day.exercises.reduce((a, ex) => a + (inDeload() ? deloadSets(ex.sets) : ex.sets) * (ex.rest + 45), 0) / 60);
+    const filled = day.exercises.filter((ex) => (draft.entries[ex.id]?.reps || []).some((r) => Number(r) > 0)).length;
+    const dateStr = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
     $app.innerHTML = `
-      <h1>Treino</h1>
+      <div class="eyebrow">${esc(dateStr)}</div>
+      <h1>${esc(day.name)}</h1>
+      <div class="stats">
+        <div><b>${day.exercises.length}</b><span>exercícios</span></div>
+        <div><b>${totalSets}</b><span>séries</span></div>
+        <div><b>~${estMin}</b><span>min</span></div>
+        <div><b>${filled}/${day.exercises.length}</b><span>feitos</span></div>
+      </div>
+      <div class="progress"><i style="width:${(filled / day.exercises.length) * 100}%"></i></div>
       ${inDeload() ? `<div class="banner">Semana de deload até ${S.deloadUntil.split("-").reverse().join("/")}: metade das séries, mesmas cargas, sem técnicas avançadas.</div>` : ""}
       <div class="chips">${chips}</div>
       ${cards}
@@ -182,12 +232,14 @@
       <p class="muted">${goalName} · ${S.plan.days.length}x/semana · ${p.minutes} min</p>
       <div class="card"><h3>Como progredir</h3><p class="small">${esc(S.plan.method)}</p></div>
       ${S.plan.days.map((d) => `<h2>${esc(d.name)}</h2><div class="card"><ul class="clean">
-        ${d.exercises.map((ex) => `<li><div class="row between"><b>${esc(ex.name)}</b>
+        ${d.exercises.map((ex) => `<li><div class="row" style="align-items:flex-start;gap:12px">
+          <button class="demo-btn sm" data-demo="${esc(ex.id)}" aria-label="Ver execução de ${esc(ex.name)}">${demo(ex.name, "thumb sm")}</button>
+          <div style="flex:1;min-width:0"><div class="row between"><b>${esc(ex.name)}</b>
           <span>${ex.load == null ? `<button class="link" data-calc="${esc(ex.id)}">definir</button>` : ex.load ? fmt(ex.load) + " kg" : "corpo"}</span></div>
           <div class="meta">${ex.sets} × ${ex.repMin}-${ex.repMax} · RIR ${ex.rir} · ${mmss(ex.rest)}</div>
           ${techTags(d, ex)}
           <div class="row" style="margin-top:6px"><span class="muted small" style="flex:none">Técnica:</span>
-          <select class="mini" data-tech="${esc(ex.id)}">${techOptions(ex)}</select></div></li>`).join("")}
+          <select class="mini" data-tech="${esc(ex.id)}">${techOptions(ex)}</select></div></div></div></li>`).join("")}
       </ul></div>`).join("")}
       ${techExplainer()}
       <h2>Volume semanal por músculo</h2>
@@ -278,6 +330,7 @@
         <li><b>Carga inicial:</b> 1RM estimado por Epley a partir de uma série de teste.</li>
         <li><b>Deload:</b> a cada 4-8 semanas ou queda de desempenho — Bell et al. (2023), Sports Med Open.</li>
         <li><b>Técnicas avançadas:</b> revisão sistemática — Krzysztofik et al. (2019), IJERPH. Drop-set: Sødal et al. (2023), Sports Med Open; Fink et al. (2018), J Physiol Anthropol. Rest-pause: Prestes et al. (2019), JSCR. Pirâmide: Angleri et al. (2017), Eur J Appl Physiol. Superset antagonista: Robbins et al. (2010), JSCR; Weakley et al. (2017).</li>
+        <li><b>Imagens de execução:</b> free-exercise-db (domínio público), github.com/yuhonas/free-exercise-db.</li>
         <li><b>Recuperação:</b> dormir &lt;6 h prejudica força e recuperação — Dattilo et al. (2011); Nedeltcheva et al. (2010).</li>
       </ul></details></div>
       ${S.plan ? `<button class="link" id="wipe" style="color:var(--down);margin-top:12px">Apagar todos os dados</button>` : ""}`;
@@ -367,6 +420,9 @@
       S.draft = { dayIndex: Number(t.dataset.day), entries: {} }; save(); return render();
     }
     if (t.dataset.rest) return startTimer(Number(t.dataset.rest));
+    if (t.dataset.demo) {
+      for (const d of S.plan.days) for (const ex of d.exercises) if (ex.id === t.dataset.demo) return openDemo(ex.name, ex);
+    }
     if (t.dataset.calc) return calcLoad(t.dataset.calc);
     if (t.dataset.v != null && t.classList.contains("chip")) {
       t.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === t)); return;
@@ -374,7 +430,7 @@
     switch (t.id) {
       case "finish": return finishWorkout();
       case "done": lastResult = null; return render();
-      case "gen": return generate();
+      case "gen": generate(); return prefetchMedia();
       case "deload-on": S.deloadUntil = PT.addDays(PT.today(), 6); S.deloads.push(PT.today()); save(); return render();
       case "deload-off": S.deloadUntil = null; save(); return render();
       case "export": return exportData();
@@ -400,7 +456,16 @@
     else if (el.dataset.rir != null) e.rir = el.value;
     else if (el.dataset.extra != null) e.extra = el.value;
     save();
+    if (el.dataset.set != null) updateProgress(el);
   });
+  function updateProgress(el) {
+    const day = S.plan.days[S.draft.dayIndex];
+    const card = el.closest(".card.ex");
+    if (card) card.classList.toggle("complete", [...card.querySelectorAll("[data-set]")].every((i) => Number(i.value) > 0));
+    const filled = day.exercises.filter((ex) => (S.draft.entries[ex.id]?.reps || []).some((r) => Number(r) > 0)).length;
+    const st = $app.querySelector(".stats div:last-child b"); if (st) st.textContent = `${filled}/${day.exercises.length}`;
+    const bar = $app.querySelector(".progress i"); if (bar) bar.style.width = `${(filled / day.exercises.length) * 100}%`;
+  }
   $app.addEventListener("change", (ev) => {
     if (ev.target.dataset.tech != null) {
       const id = ev.target.dataset.tech;
@@ -433,6 +498,18 @@
     }).catch((e) => alert("Não consegui ler o backup: " + e.message));
   }
 
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js");
+    navigator.serviceWorker.ready.then(prefetchMedia);
+  }
+  // Baixa as demonstrações do programa para funcionar offline na academia
+  function prefetchMedia() {
+    if (!S.plan || !navigator.serviceWorker?.controller) return;
+    const imgs = new Set();
+    for (const d of S.plan.days) for (const ex of d.exercises) {
+      const m = MD.media(ex.name); if (m) { imgs.add(`ex/${m.img}-0.jpg`); imgs.add(`ex/${m.img}-1.jpg`); }
+    }
+    imgs.forEach((u) => fetch(u).catch(() => {}));
+  }
   render();
 })();
